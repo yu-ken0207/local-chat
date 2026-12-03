@@ -124,7 +124,7 @@ Catalog agents keep their original text as the role, plus name, one-line intro, 
 
 ## 9. Avatars
 
-- Three pixel-art style samples were generated with ComfyUI (Z-Image Turbo) on the test workstation, and the user picked one.
+- Three pixel-art style samples were generated with ComfyUI (Z-Image Turbo) on the test workstation.
 - One avatar per role from its name and intro: 788 images.
 - Each is downscaled to a 48×48 pixel grid, reduced to 32 colors, then scaled up 2× to 96×96 (a 32 pt avatar stays sharp on a 3× screen), about 3 KB each.
 - One small file per role (`assets/agents/avatars/N.png`, mapped in `src/agents/avatars.ts`), loaded only when shown. A single sprite sheet was considered, but 788 images in one sheet decode to tens of MB on the phone and always load in full, so that was dropped (2026-10-30).
@@ -169,7 +169,7 @@ Catalog agents keep their original text as the role, plus name, one-line intro, 
 
 ## 13. Open questions
 
-- ~~Pixel style~~: the user chose C (fine shading, Stardew-like); all 788 were generated in 13 minutes with zero failures, 1.6 KB each on average, 1.3 MB in total.
+- ~~Pixel style~~: C (fine shading, Stardew-like); all 788 were generated in 13 minutes with zero failures, 1.6 KB each on average, 1.3 MB in total.
 - Bid threshold (tentatively 5, outsiders 7), consecutive limit 12, fully automatic limit: built with the tentative values, to be tuned from real use.
 - Shortening role text that doesn't fit (section 5): built as described.
 
@@ -194,7 +194,7 @@ Fixed during testing: when one message @mentioned several people, only the first
 - Improving Factuality and Reasoning in Language Models through Multiagent Debate (Du et al., 2023): several models debate and converge.
 - Six Thinking Hats (de Bono): roles such as devil's advocate, optimist, facts, feelings, creativity, and process.
 
-## 16. Inviting agents mid-chat, and thread members (decided by the user, 2026-10-31)
+## 16. Inviting agents mid-chat, and thread members
 
 When you want a discussion halfway through a normal chat, you don't need to pick members first:
 
@@ -211,7 +211,7 @@ When you want a discussion halfway through a normal chat, you don't need to pick
 
 Test against a real model (gemma4:31b on the test workstation): "find a few agents who know about this to discuss it" calls the tool; finding agents takes about 10 seconds, the user's own "CFO" agent ranks first and the catalog adds a "Backend architect", each with a reason; after joining, one round of discussion takes about 15 seconds.
 
-## 17. Agent profile card (decided by the user, 2026-10-31)
+## 17. Agent profile card
 
 Like a contact card in Teams: tap an agent's avatar next to a bubble, and the card grows out of that avatar over the chat (the background dims). Tap outside, swipe down, or do the two-finger Z gesture to shrink it back.
 

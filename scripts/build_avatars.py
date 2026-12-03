@@ -9,7 +9,7 @@
   python3 scripts/build_avatars.py pack --style A
       縮成 48×48 的像素格、放大兩倍成 96×96，每個角色一個檔 assets/agents/avatars/N.png，對照表 src/agents/avatars.ts
 
-風格（使用者挑）：A 16 位元 RPG、B 8 位元大顆粒、C 細緻陰影（Stardew）
+風格：A 16 位元 RPG、B 8 位元大顆粒、C 細緻陰影（Stardew）
 """
 
 import argparse

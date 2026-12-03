@@ -474,7 +474,7 @@ export function ChatScreen(p: ChatScreenProps) {
   // 空白畫面要講的那台電腦：這段對話用的；還沒綁電腦時（例如剛配對、電腦上沒有模型）看最近加入的那台
   const statusHost = state.session?.hostUrl ?? state.hosts[state.hosts.length - 1]?.url;
 
-  // 回答下方的「模型，電腦」：只在換了模型或電腦時顯示（使用者決定，10/30）
+  // 回答下方的「模型，電腦」：只在換了模型或電腦時顯示
   const metaShown = new Set<string>();
   let lastMeta = '';
   for (const m of state.messages) {
@@ -529,7 +529,7 @@ export function ChatScreen(p: ChatScreenProps) {
     follow(false);
     scrollRef.current?.scrollTo({ y: Math.max(0, y - 80), animated: true });
   };
-  // 輸入框下方只寫模型名（使用者決定，10/31）：哪台電腦點開選模型面板就看得到
+  // 輸入框下方只寫模型名：哪台電腦點開選模型面板就看得到
   const modelLabel = session?.hostUrl && session.model ? friendlyModelName(session.model) : null;
   const failed = (title: string) => (e: unknown) => Alert.alert(title, e instanceof Error ? e.message : String(e));
   /** AI 訊息下面的確認卡與做了什麼；同一則回答有兩件以上要確認時合成清單卡 */
@@ -808,7 +808,7 @@ export function ChatScreen(p: ChatScreenProps) {
       onInputFocus={() => setCardTyping(false)}
       onSend={async (text, photos) => {
         follow(true);
-        // 送出後收鍵盤，整個畫面留給回答（使用者決定，10/30）
+        // 送出後收鍵盤，整個畫面留給回答
         Keyboard.dismiss();
         if (editing) {
           const saved = editing;
