@@ -6,6 +6,10 @@
 
 跟自己電腦上的 AI 聊天的 iPhone App，App 名稱「Local AI」。支援 Ollama 和 LM Studio，對話只存在手機，只會送到你自己的電腦。用 Expo / React Native 寫，在 Expo Go 裡執行。
 
+- ✅ AI 可以幫你加行程、設提醒，但要你按下確認才會動手，做完也能復原
+- 👥 多個 AI 可以在同一段對話裡討論，自己決定誰接話
+- 📊 [用 5 個本地模型實測](eval/tools/README.zh-TW.md)：最常錯的是日期計算，不是選錯工具；在提示裡加一張日期表，Gemma 4 12B 的完全正確率從 68% 升到 88%
+
 <p>
   <img src="docs/screenshots/demo.gif" width="300" alt="示範：先問一個問題，再請 AI 把午餐加進行事曆；AI 跳出確認卡片，按下新增才加進去">
 </p>

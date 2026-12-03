@@ -6,6 +6,10 @@
 
 An iPhone app for chatting with the AI models on your own computer (Ollama or LM Studio). No cloud, no account, no subscription: chats stay on your phone and only go to your own computer.
 
+- ✅ The AI can add calendar events and set reminders, but only after you tap confirm, and you can undo
+- 👥 Several AIs can discuss in one chat and decide among themselves who speaks next
+- 📊 [Tested with 5 local models](eval/tools/README.md): date math, not tool choice, was the main failure; a date table in the prompt took Gemma 4 12B from 68% to 88% fully correct
+
 <p>
   <img src="docs/screenshots/demo.gif" width="300" alt="Demo: ask a question, then ask the AI to add a lunch to the calendar; it shows a card and adds the event after you tap Add">
 </p>
