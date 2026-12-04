@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文**
 
-[![Tests](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml/badge.svg)](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Tests](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml/badge.svg)](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE) [![Listed in open-source-ios-apps](https://img.shields.io/badge/listed%20in-open--source--ios--apps-orange)](https://github.com/dkhamsing/open-source-ios-apps#productivity)
 
 跟自己電腦上的 AI 聊天的 iPhone App，App 名稱「Local AI」。支援 Ollama 和 LM Studio，對話只存在手機，只會送到你自己的電腦。用 Expo / React Native 寫，在 Expo Go 裡執行。
 
