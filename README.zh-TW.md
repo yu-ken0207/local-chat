@@ -34,6 +34,8 @@ npx expo start
 1. 用 iPhone 的相機掃終端機上的 QR code，會用 Expo Go 打開 App（手機和電腦要在同一個 Wi-Fi）。
 2. 在跑 AI 的電腦上開 [Local AI 小幫手](https://github.com/yu-ken0207/local-ai-helper)（Windows、Linux 版在[這裡下載](https://github.com/yu-ken0207/local-ai-helper/releases)），App 裡按「連接你的電腦」，掃小幫手管理頁上的 QR code。不裝小幫手也可以直接連 Ollama，App 裡有各系統的設定步驟。
 
+   <a href="https://github.com/yu-ken0207/local-ai-helper"><img src="https://raw.githubusercontent.com/yu-ken0207/local-ai-helper/main/docs/images/admin-main-zh.png" height="300" alt="小幫手管理頁：已配對一支手機"></a> <a href="https://github.com/yu-ken0207/local-ai-helper"><img src="https://raw.githubusercontent.com/yu-ken0207/local-ai-helper/main/docs/images/admin-pair-zh.png" height="300" alt="小幫手管理頁上配對手機：掃 QR code 或輸入 6 位數配對碼"></a>
+
 ## 功能
 
 設計原則：第一次打開、不看說明也能上手（不做教學頁，讓介面本身夠直覺）。

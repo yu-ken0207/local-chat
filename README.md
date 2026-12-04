@@ -69,6 +69,8 @@ npx expo start
 1. Scan the QR code in the terminal with the iPhone camera. The app opens in Expo Go (the phone and the computer must be on the same Wi-Fi).
 2. On the computer that runs the AI, start [Local AI Helper](https://github.com/yu-ken0207/local-ai-helper) ([download](https://github.com/yu-ken0207/local-ai-helper/releases) for Windows or Linux). In the app, tap **Connect your computer** and scan the QR code on the helper's page. You can also connect to Ollama directly without the helper; the app shows setup steps for macOS, Windows, and Linux.
 
+   <a href="https://github.com/yu-ken0207/local-ai-helper"><img src="https://raw.githubusercontent.com/yu-ken0207/local-ai-helper/main/docs/images/admin-main-en.png" height="300" alt="Local AI Helper's page with a paired phone"></a> <a href="https://github.com/yu-ken0207/local-ai-helper"><img src="https://raw.githubusercontent.com/yu-ken0207/local-ai-helper/main/docs/images/admin-pair-en.png" height="300" alt="Pairing a phone on Local AI Helper's page: QR code or 6-digit code"></a>
+
 ## Development
 
 ```bash
