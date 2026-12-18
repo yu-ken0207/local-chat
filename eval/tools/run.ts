@@ -4,7 +4,8 @@
  * 看它第一次回答有沒有叫對工具、時間填得對不對。不會真的動任何行事曆。
  *
  * 用法（要 Node 22.6 以上）：
- *   npx -y tsx@4.19.2 eval/tools/run.ts --host http://127.0.0.1:11434 --models gemma4:e4b,gemma4:12b [--think qwen3:4b] [--only id1,id2] [--tag v2]
+ *   npx -y tsx@4.19.2 eval/tools/run.ts --host http://127.0.0.1:11434 --models gemma4:e4b,gemma4:12b [--think qwen3:4b] [--only id1,id2] [--tag v2] [--loop]
+ * --loop：模型先叫查詢工具（看行事曆）時，餵回假資料讓它接著做，最多 4 輪，看整個流程做完的結果
  * 結果寫到 eval/tools/results/<tag>/<日期>-<模型>.json 與 summary-<日期>.md
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'fs';
@@ -30,6 +31,7 @@ const arg = (name: string, fallback = '') => {
 const host = arg('host', 'http://127.0.0.1:11434');
 const models = arg('models').split(',').filter(Boolean);
 const thinkModels = new Set(arg('think').split(',').filter(Boolean));
+const loop = process.argv.includes('--loop');
 const only = new Set(arg('only').split(',').filter(Boolean));
 
 const bank = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as { now: string; timeZone: string; cases: Case[] };
@@ -41,6 +43,11 @@ const noop = (() => {
 const api: CalendarApi = { allowCalendar: noop, allowReminders: noop, calendars: noop, defaultCalendarId: noop, events: noop, createEvent: noop, deleteEvent: noop, createReminder: noop, deleteReminder: noop };
 const tools: PhoneTool[] = [...calendarTools(api), askUserTool()];
 const WRITE = new Set(['create_event', 'create_reminder']);
+const READ = new Set(['list_calendars', 'list_events']);
+// --loop 時查詢工具回的假資料：兩個行事曆、查的那段時間沒有行程
+const fakeResult = (name: string) =>
+  JSON.stringify({ ok: true, result: name === 'list_calendars' ? ['行事曆（預設）', '家庭', '工作'] : [] });
+const MAX_ROUNDS = 4;
 
 function checkCall(name: string, raw: unknown): Call {
   const tool = tools.find((x) => x.name === name);
@@ -99,11 +106,22 @@ async function ask(model: string, c: Case): Promise<Result> {
   };
   const start = Date.now();
   try {
-    const res = await fetch(`${host}/api/chat`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(300_000) });
-    const out = (await res.json()) as any;
-    if (!res.ok || out.error) throw new Error(out.error ?? `HTTP ${res.status}`);
-    const calls = ((out.message?.tool_calls ?? []) as any[]).map((x) => checkCall(String(x.function?.name ?? ''), x.function?.arguments));
-    return { id: c.id, ms: Date.now() - start, calls, text: String(out.message?.content ?? '').slice(0, 300), ...score(c, calls) };
+    const calls: Call[] = [];
+    let text = '';
+    for (let round = 0; round < (loop ? MAX_ROUNDS : 1); round++) {
+      const res = await fetch(`${host}/api/chat`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(300_000) });
+      const out = (await res.json()) as any;
+      if (!res.ok || out.error) throw new Error(out.error ?? `HTTP ${res.status}`);
+      const raw = (out.message?.tool_calls ?? []) as any[];
+      const got = raw.map((x) => checkCall(String(x.function?.name ?? ''), x.function?.arguments));
+      calls.push(...got);
+      text = String(out.message?.content ?? '').slice(0, 300);
+      // 只叫了查詢工具才接著做；叫了寫入、反問或直接回答就結束
+      if (got.length === 0 || !got.every((x) => READ.has(x.name))) break;
+      body.messages.push({ role: 'assistant', content: out.message?.content ?? '', tool_calls: raw } as any);
+      for (const x of got) body.messages.push({ role: 'tool', content: fakeResult(x.name) } as any);
+    }
+    return { id: c.id, ms: Date.now() - start, calls, text, ...score(c, calls) };
   } catch (e) {
     return { id: c.id, ms: Date.now() - start, calls: [], text: '', toolOk: false, argsOk: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -116,7 +134,7 @@ async function main() {
   const day = new Date().toISOString().slice(0, 10);
   const dir = join(HERE, 'results', arg('tag', 'latest'));
   mkdirSync(dir, { recursive: true });
-  const lines = [`# 題庫評測 ${day}`, '', `電腦：${host}；題數：${cases.length}；今天設定為 ${bank.now}（${bank.timeZone}）`, '', '| 模型 | 叫對工具 | 工具和內容都對 | 平均秒數 |', '|---|---|---|---|'];
+  const lines = [`# 題庫評測 ${day}`, '', `電腦：${host}；題數：${cases.length}；${loop ? '做完整個流程（--loop）；' : ''}今天設定為 ${bank.now}（${bank.timeZone}）`, '', '| 模型 | 叫對工具 | 工具和內容都對 | 平均秒數 |', '|---|---|---|---|'];
   const details: string[] = [];
   for (const model of models) {
     // 先載入一次（不算時間）
