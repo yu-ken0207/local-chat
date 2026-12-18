@@ -60,7 +60,13 @@ export type LlamaRuntime = {
   has(model: DeviceModel): Promise<boolean>;
   download(model: DeviceModel, onProgress: (completed: number, total: number) => void, signal?: AbortSignal): Promise<void>;
   load(model: DeviceModel): Promise<LlamaSession>;
+  /** 手機還剩多少空間（位元組）；不知道就不給 */
+  freeBytes?(): Promise<number>;
 };
+
+/** 下載模型時除了模型本身，再多留這麼多空間給系統 */
+export const SPACE_MARGIN_BYTES = 1_000_000_000;
+const gb = (n: number) => `${(Math.max(0, n) / 1e9).toFixed(1)} GB`;
 
 const findModel = (name: string) => DEVICE_MODELS.find((m) => m.name === name);
 
@@ -131,11 +137,15 @@ export class OnDeviceClient {
   async pull(model: string, onProgress: (completed: number, total: number) => void, signal?: AbortSignal): Promise<void> {
     const m = findModel(model);
     if (!m) throw new OllamaError('http', t('手機上沒有這個模型可以下載'), 'not_found', 404);
+    const free = await this.runtime.freeBytes?.().catch(() => null);
+    if (typeof free === 'number' && free < m.bytes + SPACE_MARGIN_BYTES) {
+      throw new OllamaError('http', t('手機空間不夠：模型要 {p0}，目前只剩 {p1}。請再清出約 {p2} 後重試。', { p0: gb(m.bytes), p1: gb(free), p2: gb(m.bytes + SPACE_MARGIN_BYTES - free) }), 'no_space');
+    }
     try {
       await this.runtime.download(m, onProgress, signal);
     } catch (e) {
       if (signal?.aborted) throw new OllamaError('cancelled', t('已取消'));
-      throw new OllamaError('network', t('下載失敗：{p0}', { p0: e instanceof Error ? e.message : String(e) }));
+      throw new OllamaError('network', t('下載失敗：{p0}', { p0: e instanceof Error ? e.message : String(e) }), 'device');
     }
   }
 
@@ -163,7 +173,7 @@ export class OnDeviceClient {
       this.session = { name: model, s };
       return s;
     } catch (e) {
-      throw new OllamaError('server', t('手機載入模型失敗：{p0}', { p0: e instanceof Error ? e.message : String(e) }));
+      throw new OllamaError('server', t('手機載入模型失敗：{p0}', { p0: e instanceof Error ? e.message : String(e) }), 'device');
     } finally {
       this.loading = null;
     }

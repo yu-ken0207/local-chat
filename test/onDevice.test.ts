@@ -67,6 +67,24 @@ describe('OnDeviceClient', () => {
     expect(list[0].think).toEqual({ kind: 'always' });
   });
 
+  it('空間不夠就不下載，說要再清多少', async () => {
+    const { runtime } = fakeRuntime();
+    let downloaded = false;
+    const c = new OnDeviceClient({ ...runtime, freeBytes: async () => 2_631_577_600, download: async () => { downloaded = true; } });
+    const err = await c.pull(DEFAULT_DEVICE_MODEL, () => {}).catch((e) => e);
+    expect(err).toBeInstanceOf(OllamaError);
+    expect(err.code).toBe('no_space');
+    expect(err.message).toBe('手機空間不夠：模型要 2.5 GB，目前只剩 2.6 GB。請再清出約 0.9 GB 後重試。');
+    expect(downloaded).toBe(false);
+  });
+
+  it('空間夠就照常下載', async () => {
+    const { runtime } = fakeRuntime();
+    const c = new OnDeviceClient({ ...runtime, freeBytes: async () => 10e9 });
+    await c.pull(DEFAULT_DEVICE_MODEL, () => {});
+    expect((await c.listModels()).length).toBe(1);
+  });
+
   it('下載失敗會說原因', async () => {
     const c = new OnDeviceClient(fakeRuntime({ failDownload: true }).runtime);
     await expect(c.pull(DEFAULT_DEVICE_MODEL, () => {})).rejects.toThrow('下載失敗：offline');

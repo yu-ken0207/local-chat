@@ -763,4 +763,5 @@ export const en: Record<string, string> = {
   "下載失敗：{p0}": "Download failed: {p0}",
   "這支手機上還沒有這個模型": "This model isn't on this phone yet",
   "手機載入模型失敗：{p0}": "Couldn't load the model on the phone: {p0}",
+  "手機空間不夠：模型要 {p0}，目前只剩 {p1}。請再清出約 {p2} 後重試。": "Not enough space on the phone: the model needs {p0} and only {p1} is free. Free up about {p2} and try again.",
 };

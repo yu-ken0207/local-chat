@@ -412,6 +412,8 @@ const WIFI_TIMEOUT_MS = 3000;
 /** 錯誤翻成一般人看得懂的一句話（技術細節另外用 errorDetail 取） */
 export function describeError(e: unknown): string {
   if (e instanceof OllamaError) {
+    // 在這支手機上跑時的錯誤（空間不夠、下載失敗、載入失敗）：原文就是給使用者看的
+    if (e.code === 'no_space' || e.code === 'device') return e.message;
     if (e.kind === 'network') return t('連不到你的電腦。');
     if (e.kind === 'timeout') return t('電腦太久沒有回應。');
     if (e.kind === 'cancelled') return t('已取消。');

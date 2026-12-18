@@ -677,6 +677,7 @@ export function ChatScreen(p: ChatScreenProps) {
           onConnect={() => setConnect({ help: false })}
           onUseThisPhone={store.canUseThisPhone() ? () => void store.useThisPhone() : undefined}
           onThisPhone={isDeviceUrl(statusHost)}
+          downloadError={statusHost ? [...(state.downloads[statusHost] ?? [])].reverse().find((j) => j.status === 'failed')?.error : undefined}
           onHelp={() => setConnect({ help: true })}
           onPickModel={() => setSheetOpen(true)}
           onInvite={() => setMembersOpen(true)}
@@ -1019,6 +1020,7 @@ function EmptyState({
   onConnect,
   onUseThisPhone,
   onThisPhone,
+  downloadError,
   onHelp,
   onPickModel,
   onInvite,
@@ -1038,6 +1040,8 @@ function EmptyState({
   onUseThisPhone?: () => void;
   /** 這段對話用的是這支手機（不是電腦） */
   onThisPhone?: boolean;
+  /** 上次下載失敗的原因（例如手機空間不夠） */
+  downloadError?: string;
   onHelp: () => void;
   onPickModel: () => void;
   /** 邀請 Agent 一起討論 */
@@ -1089,7 +1093,8 @@ function EmptyState({
         </>
       ) : phase === 'noModel' && noModels && onThisPhone && onUseThisPhone ? (
         <>
-          <PrimaryButton text={t('下載模型')} onPress={onUseThisPhone} />
+          {downloadError ? <Text style={styles.hint} accessibilityLiveRegion="polite">{downloadError}</Text> : null}
+          <PrimaryButton text={downloadError ? t('重試') : t('下載模型')} onPress={onUseThisPhone} />
           <Text style={styles.hint}>{t('這支手機上還沒有模型。下載一個約 2.5 GB 的模型就能開始聊天，建議連 Wi-Fi。')}</Text>
         </>
       ) : phase === 'noModel' && noModels ? (

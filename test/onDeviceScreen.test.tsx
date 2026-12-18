@@ -48,6 +48,14 @@ describe('空白畫面：在這支手機上開始', () => {
     await waitFor(() => expect(screen.getByText(/直接在下面輸入問題/)).toBeTruthy());
   });
 
+  test('空間不夠：畫面說原因，按鈕變「重試」', async () => {
+    const rt = runtime();
+    await setup(new OnDeviceClient({ ...rt.r, freeBytes: async () => 1e9 }));
+    await fireEvent.press(screen.getByText('在這支手機上開始'));
+    await waitFor(() => expect(screen.getByText(/手機空間不夠/)).toBeTruthy());
+    expect(screen.getByText('重試')).toBeTruthy();
+  });
+
   test('不能在手機上跑（Expo Go）：維持原本的「連接你的電腦」', async () => {
     await setup();
     expect(screen.queryByText('在這支手機上開始')).toBeNull();

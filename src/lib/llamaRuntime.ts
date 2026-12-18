@@ -48,6 +48,8 @@ export function createLlamaRuntime(): LlamaRuntime | null {
       }
     },
 
+    freeBytes: () => FileSystem.getFreeDiskStorageAsync(),
+
     async load(m): Promise<LlamaSession> {
       const ctx = await llama.initLlama({ model: pathOf(m), n_ctx: m.contextLength, n_gpu_layers: 99, use_mlock: false });
       return {
