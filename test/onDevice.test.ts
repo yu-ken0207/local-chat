@@ -1,0 +1,195 @@
+/**
+ * @jest-environment node
+ */
+import { waitFor } from '@testing-library/react-native';
+import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
+import { OllamaError } from '../src/lib/ollama';
+import { ChatStore } from '../src/state/chatStore';
+import { Repo } from '../src/store/repo';
+import { FakeOllamaNet } from './helpers/fakeOllama';
+import { memoryDb } from './helpers/nodeDb';
+
+const done = (over: Partial<LlamaResult> = {}): LlamaResult => ({
+  content: '',
+  tokens_predicted: 3,
+  tokens_evaluated: 10,
+  stopped_limit: 0,
+  interrupted: false,
+  context_full: false,
+  timings: { prompt_ms: 5, predicted_ms: 20 },
+  ...over,
+});
+
+/** 假的手機執行環境：記下收到什麼，照劇本回 */
+function fakeRuntime(opts: { downloaded?: boolean; reply?: (onPartial: (p: { content?: string; reasoning_content?: string }) => void) => Promise<LlamaResult>; failDownload?: boolean } = {}) {
+  let downloaded = opts.downloaded ?? false;
+  const calls: { loads: number; releases: number; stops: number; params: any[] } = { loads: 0, releases: 0, stops: 0, params: [] };
+  const runtime: LlamaRuntime = {
+    async has() {
+      return downloaded;
+    },
+    async download(m, onProgress) {
+      if (opts.failDownload) throw new Error('offline');
+      onProgress(m.bytes / 2, m.bytes);
+      onProgress(m.bytes, m.bytes);
+      downloaded = true;
+    },
+    async load(): Promise<LlamaSession> {
+      calls.loads++;
+      return {
+        async completion(params, onPartial) {
+          calls.params.push(params);
+          return opts.reply ? opts.reply(onPartial) : done({ content: '好' });
+        },
+        async stop() {
+          calls.stops++;
+        },
+        async release() {
+          calls.releases++;
+        },
+      };
+    },
+  };
+  return { runtime, calls };
+}
+
+describe('OnDeviceClient', () => {
+  it('還沒下載時沒有模型；下載好才列出來', async () => {
+    const { runtime } = fakeRuntime();
+    const c = new OnDeviceClient(runtime);
+    expect(await c.listModels()).toEqual([]);
+    const progress: number[] = [];
+    await c.pull(DEFAULT_DEVICE_MODEL, (done, total) => progress.push(done / total));
+    expect(progress).toEqual([0.5, 1]);
+    const list = await c.listModels();
+    expect(list.map((m) => m.name)).toEqual([DEFAULT_DEVICE_MODEL]);
+    expect(list[0].tools).toBe(true);
+    expect(list[0].think).toEqual({ kind: 'always' });
+  });
+
+  it('下載失敗會說原因', async () => {
+    const c = new OnDeviceClient(fakeRuntime({ failDownload: true }).runtime);
+    await expect(c.pull(DEFAULT_DEVICE_MODEL, () => {})).rejects.toThrow('下載失敗：offline');
+  });
+
+  it('串流的累積全文換成逐段的字，思考和回答分開', async () => {
+    const { runtime } = fakeRuntime({
+      downloaded: true,
+      reply: async (on) => {
+        on({ reasoning_content: '想' });
+        on({ reasoning_content: '想一下' });
+        on({ reasoning_content: '想一下', content: '你' });
+        on({ reasoning_content: '想一下', content: '你好' });
+        return done({ content: '你好！' });
+      },
+    });
+    const c = new OnDeviceClient(runtime);
+    const deltas: unknown[] = [];
+    const r = await c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [{ role: 'user', content: 'hi' }] }, (d) => deltas.push(d));
+    expect(deltas).toEqual([{ thinking: '想' }, { thinking: '一下' }, { content: '你' }, { content: '好' }, { content: '！' }]);
+    expect(r).toMatchObject({ toolCalls: [], doneReason: 'stop', evalCount: 3, promptEvalCount: 10, evalDurationNs: 20e6 });
+  });
+
+  it('工具呼叫的參數字串解成物件；工具清單和 JSON 格式照樣送', async () => {
+    const { runtime, calls } = fakeRuntime({
+      downloaded: true,
+      reply: async () => done({ tool_calls: [{ function: { name: 'create_event', arguments: '{"title":"牙醫"}' } }] }),
+    });
+    const c = new OnDeviceClient(runtime);
+    const r = await c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [{ role: 'user', content: 'x' }], tools: [{ type: 'function' }], format: { type: 'object' }, options: { num_predict: 50 } }, () => {});
+    expect(r.toolCalls).toEqual([{ id: 'call_0', name: 'create_event', arguments: { title: '牙醫' } }]);
+    expect(calls.params[0]).toMatchObject({ tools: [{ type: 'function' }], tool_choice: 'auto', n_predict: 50, response_format: { type: 'json_schema', json_schema: { schema: { type: 'object' } } } });
+  });
+
+  it('模型只載入一次；卸載會釋放', async () => {
+    const { runtime, calls } = fakeRuntime({ downloaded: true });
+    const c = new OnDeviceClient(runtime);
+    await c.preload(DEFAULT_DEVICE_MODEL);
+    await c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {});
+    expect(calls.loads).toBe(1);
+    expect((await c.loaded()).map((m) => m.name)).toEqual([DEFAULT_DEVICE_MODEL]);
+    await c.unload(DEFAULT_DEVICE_MODEL);
+    expect(calls.releases).toBe(1);
+    expect(await c.loaded()).toEqual([]);
+  });
+
+  it('按停止會叫模型停下來，回報已取消', async () => {
+    const controller = new AbortController();
+    const { runtime, calls } = fakeRuntime({
+      downloaded: true,
+      reply: async (on) => {
+        on({ content: '一' });
+        controller.abort();
+        return done({ content: '一', interrupted: true });
+      },
+    });
+    const c = new OnDeviceClient(runtime);
+    const err = await c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {}, controller.signal).catch((e) => e);
+    expect(err).toBeInstanceOf(OllamaError);
+    expect(err.kind).toBe('cancelled');
+    expect(calls.stops).toBe(1);
+  });
+
+  it('沒下載的模型不能聊', async () => {
+    const c = new OnDeviceClient(fakeRuntime().runtime);
+    await expect(c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {})).rejects.toThrow('這支手機上還沒有這個模型');
+  });
+
+  it('訊息換成 OpenAI 格式：工具參數變字串', () => {
+    expect(
+      toLlamaMessages([
+        { role: 'assistant', content: '', tool_calls: [{ function: { name: 'list_events', arguments: { start: '2026-11-01' } } }] },
+        { role: 'tool', content: '[]', tool_name: 'list_events', tool_call_id: 'call_0' },
+        { role: 'user', content: '看', images: ['abc'] },
+      ])
+    ).toEqual([
+      { role: 'assistant', content: '', tool_calls: [{ type: 'function', id: 'call_0', function: { name: 'list_events', arguments: '{"start":"2026-11-01"}' } }] },
+      { role: 'tool', content: '[]', tool_call_id: 'call_0' },
+      { role: 'user', content: '看' },
+    ]);
+  });
+});
+
+describe('ChatStore：在這支手機上開始', () => {
+  async function setup(onDevice?: OnDeviceClient) {
+    const repo = new Repo(memoryDb());
+    const store = new ChatStore({ repo, client: new FakeOllamaNet().client, onDevice, wifiIp: async () => null, throttleMs: 5, autoScan: false });
+    await store.init();
+    return { store, repo };
+  }
+
+  it('沒有手機執行環境就不能用', async () => {
+    const { store } = await setup();
+    expect(store.canUseThisPhone()).toBe(false);
+  });
+
+  it('按下去：加「這支手機」、下載模型、下載好自動選好，接著就能聊', async () => {
+    const { store } = await setup(new OnDeviceClient(fakeRuntime().runtime));
+    expect(store.canUseThisPhone()).toBe(true);
+    await store.useThisPhone();
+    expect(store.getState().hosts.map((h) => h.url)).toEqual([DEVICE_URL]);
+    expect(store.getState().hostStatus[DEVICE_URL]?.state).toBe('online');
+    await waitFor(() => expect(store.getState().session?.model).toBe(DEFAULT_DEVICE_MODEL));
+    expect(store.getState().session?.hostUrl).toBe(DEVICE_URL);
+    await store.send('你好');
+    await waitFor(() => expect(store.getState().messages.at(-1)?.content).toBe('好'));
+  });
+
+  it('模型已經下載過：直接選好，不再下載', async () => {
+    const { store } = await setup(new OnDeviceClient(fakeRuntime({ downloaded: true }).runtime));
+    await store.useThisPhone();
+    expect(store.getState().session?.model).toBe(DEFAULT_DEVICE_MODEL);
+    expect(store.getState().downloads[DEVICE_URL] ?? []).toEqual([]);
+  });
+
+  it('重開 App：這支手機還在、標成在線', async () => {
+    const { runtime } = fakeRuntime({ downloaded: true });
+    const repo = new Repo(memoryDb());
+    const first = new ChatStore({ repo, client: new FakeOllamaNet().client, onDevice: new OnDeviceClient(runtime), wifiIp: async () => null, autoScan: false });
+    await first.init();
+    await first.useThisPhone();
+    const again = new ChatStore({ repo, client: new FakeOllamaNet().client, onDevice: new OnDeviceClient(runtime), wifiIp: async () => null, autoScan: false });
+    await again.init();
+    await waitFor(() => expect(again.getState().hostStatus[DEVICE_URL]?.state).toBe('online'));
+  });
+});

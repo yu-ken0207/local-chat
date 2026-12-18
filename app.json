@@ -41,7 +41,9 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-asset"
+      "expo-asset",
+      "llama.rn",
+      "expo-build-properties"
     ]
   }
 }

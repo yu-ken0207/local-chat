@@ -1,0 +1,235 @@
+/**
+ * 在這支手機上跑模型（不用電腦）：用跟 OllamaClient 一樣的介面，chatStore 不用分兩套。
+ * 真正跑模型的部分（llama.rn、下載檔案）在 LlamaRuntime 裡，測試時換成假的。
+ */
+import { t } from '../i18n';
+import { OllamaError, type ChatDelta, type ChatMessage, type ChatResult, type HelperHello, type HelperInfo, type LoadedModel, type ModelInfo, type ThinkSetting } from './ollama';
+import type { ToolCall } from './tools';
+
+/** 「這支手機」當成一台主機時的位址 */
+export const DEVICE_URL = 'device://this-phone';
+export const isDeviceUrl = (url: string | null | undefined) => url === DEVICE_URL;
+
+export type DeviceModel = { name: string; label: string; url: string; bytes: number; contextLength: number; vision: boolean };
+
+/** 手機上可以用的模型：K5 題庫做完整個流程 88%（2026-12-18），只看文字幾乎全對 */
+export const DEVICE_MODELS: DeviceModel[] = [
+  {
+    name: 'qwen3-4b-thinking',
+    label: 'Qwen3 4B',
+    url: 'https://huggingface.co/unsloth/Qwen3-4B-Thinking-2507-GGUF/resolve/main/Qwen3-4B-Thinking-2507-Q4_K_M.gguf',
+    bytes: 2_497_280_256,
+    contextLength: 8192,
+    vision: false,
+  },
+];
+export const DEFAULT_DEVICE_MODEL = DEVICE_MODELS[0].name;
+
+export type LlamaMessage = {
+  role: string;
+  content: string;
+  reasoning_content?: string;
+  tool_calls?: { type: 'function'; id?: string; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
+};
+
+export type LlamaPartial = { content?: string; reasoning_content?: string };
+export type LlamaResult = {
+  content: string;
+  tool_calls?: { function: { name: string; arguments: string }; id?: string }[];
+  tokens_predicted: number;
+  tokens_evaluated: number;
+  stopped_limit: number;
+  interrupted: boolean;
+  context_full: boolean;
+  timings: { prompt_ms: number; predicted_ms: number };
+};
+
+export type LlamaSession = {
+  completion(
+    params: { messages: LlamaMessage[]; tools?: unknown[]; tool_choice?: string; response_format?: unknown; n_predict?: number; temperature?: number },
+    onPartial: (p: LlamaPartial) => void
+  ): Promise<LlamaResult>;
+  stop(): Promise<void>;
+  release(): Promise<void>;
+};
+
+/** 真正跑模型、存檔案的部分 */
+export type LlamaRuntime = {
+  /** 模型檔已經下載好了嗎 */
+  has(model: DeviceModel): Promise<boolean>;
+  download(model: DeviceModel, onProgress: (completed: number, total: number) => void, signal?: AbortSignal): Promise<void>;
+  load(model: DeviceModel): Promise<LlamaSession>;
+};
+
+const findModel = (name: string) => DEVICE_MODELS.find((m) => m.name === name);
+
+function modelInfo(m: DeviceModel): ModelInfo {
+  return {
+    name: m.name,
+    vision: m.vision,
+    think: { kind: 'always' },
+    contextLength: m.contextLength,
+    family: 'qwen3',
+    parameterSize: '4B',
+    quantization: 'Q4_K_M',
+    engine: '',
+    engineName: '',
+    canLoad: true,
+    tools: true,
+  };
+}
+
+/** Ollama 格式的訊息換成 llama.rn（OpenAI 格式）：工具參數要是字串、手機上的模型看不懂圖 */
+export function toLlamaMessages(messages: ChatMessage[]): LlamaMessage[] {
+  return messages.map((m) => {
+    const out: LlamaMessage = { role: m.role, content: m.content };
+    if (m.tool_calls?.length) {
+      out.tool_calls = m.tool_calls.map((c, i) => ({
+        type: 'function',
+        id: c.id ?? `call_${i}`,
+        function: { name: c.function.name, arguments: typeof c.function.arguments === 'string' ? c.function.arguments : JSON.stringify(c.function.arguments ?? {}) },
+      }));
+    }
+    if (m.role === 'tool' && m.tool_call_id) out.tool_call_id = m.tool_call_id;
+    return out;
+  });
+}
+
+export class OnDeviceClient {
+  private session: { name: string; s: LlamaSession } | null = null;
+  private loading: Promise<LlamaSession> | null = null;
+
+  constructor(private readonly runtime: LlamaRuntime) {}
+
+  async helperHello(): Promise<HelperHello | null> {
+    return null;
+  }
+
+  async ping(): Promise<void> {}
+
+  async version(): Promise<{ version: string; latencyMs: number }> {
+    return { version: 'on-device', latencyMs: 0 };
+  }
+
+  async helperInfo(): Promise<HelperInfo> {
+    return { downloadEngines: [], hardware: null };
+  }
+
+  async listModels(): Promise<ModelInfo[]> {
+    const out: ModelInfo[] = [];
+    for (const m of DEVICE_MODELS) if (await this.runtime.has(m)) out.push(modelInfo(m));
+    return out;
+  }
+
+  async loaded(): Promise<LoadedModel[]> {
+    if (!this.session) return [];
+    const m = findModel(this.session.name);
+    return [{ name: this.session.name, sizeVram: m?.bytes ?? 0, contextLength: m?.contextLength ?? null, expiresAt: '' }];
+  }
+
+  async pull(model: string, onProgress: (completed: number, total: number) => void, signal?: AbortSignal): Promise<void> {
+    const m = findModel(model);
+    if (!m) throw new OllamaError('http', t('手機上沒有這個模型可以下載'), 'not_found', 404);
+    try {
+      await this.runtime.download(m, onProgress, signal);
+    } catch (e) {
+      if (signal?.aborted) throw new OllamaError('cancelled', t('已取消'));
+      throw new OllamaError('network', t('下載失敗：{p0}', { p0: e instanceof Error ? e.message : String(e) }));
+    }
+  }
+
+  async preload(model: string): Promise<void> {
+    await this.sessionFor(model);
+  }
+
+  async unload(model: string): Promise<void> {
+    if (this.session?.name !== model) return;
+    const s = this.session.s;
+    this.session = null;
+    await s.release();
+  }
+
+  private async sessionFor(model: string): Promise<LlamaSession> {
+    if (this.session?.name === model) return this.session.s;
+    if (this.loading) await this.loading.catch(() => {});
+    if (this.session?.name === model) return this.session.s;
+    const m = findModel(model);
+    if (!m || !(await this.runtime.has(m))) throw new OllamaError('http', t('這支手機上還沒有這個模型'), 'not_found', 404);
+    if (this.session) await this.unload(this.session.name);
+    this.loading = this.runtime.load(m);
+    try {
+      const s = await this.loading;
+      this.session = { name: model, s };
+      return s;
+    } catch (e) {
+      throw new OllamaError('server', t('手機載入模型失敗：{p0}', { p0: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      this.loading = null;
+    }
+  }
+
+  async chat(
+    params: { model: string; messages: ChatMessage[]; think?: ThinkSetting; tools?: unknown[]; format?: unknown; options?: Record<string, unknown> },
+    onDelta: (delta: ChatDelta) => void,
+    signal?: AbortSignal
+  ): Promise<ChatResult> {
+    if (signal?.aborted) throw new OllamaError('cancelled', t('已取消'));
+    const started = Date.now();
+    const s = await this.sessionFor(params.model);
+    const loadMs = Date.now() - started;
+    const stop = () => void s.stop();
+    signal?.addEventListener('abort', stop);
+    // llama.rn 的部分結果是累積到目前為止的全文，這裡換成「多了哪些字」
+    let content = '';
+    let thinking = '';
+    try {
+      const opts = params.options ?? {};
+      const r = await s.completion(
+        {
+          messages: toLlamaMessages(params.messages),
+          ...(params.tools?.length ? { tools: params.tools, tool_choice: 'auto' } : {}),
+          ...(params.format !== undefined ? { response_format: { type: 'json_schema', json_schema: { strict: true, schema: params.format } } } : {}),
+          ...(typeof opts.num_predict === 'number' ? { n_predict: opts.num_predict } : {}),
+          ...(typeof opts.temperature === 'number' ? { temperature: opts.temperature } : {}),
+        },
+        (p) => {
+          if (p.reasoning_content && p.reasoning_content.length > thinking.length && p.reasoning_content.startsWith(thinking)) {
+            onDelta({ thinking: p.reasoning_content.slice(thinking.length) });
+            thinking = p.reasoning_content;
+          }
+          if (p.content && p.content.length > content.length && p.content.startsWith(content)) {
+            onDelta({ content: p.content.slice(content.length) });
+            content = p.content;
+          }
+        }
+      );
+      if (signal?.aborted || r.interrupted) throw new OllamaError('cancelled', t('已取消'));
+      if (r.content && r.content.length > content.length && r.content.startsWith(content)) onDelta({ content: r.content.slice(content.length) });
+      const toolCalls: ToolCall[] = (r.tool_calls ?? []).map((c, i) => ({ id: c.id || `call_${i}`, name: c.function.name, arguments: parseArgs(c.function.arguments) }));
+      return {
+        toolCalls,
+        doneReason: r.context_full || r.stopped_limit ? 'length' : 'stop',
+        evalCount: r.tokens_predicted,
+        evalDurationNs: Math.round(r.timings.predicted_ms * 1e6),
+        promptEvalCount: r.tokens_evaluated,
+        totalDurationNs: (Date.now() - started) * 1e6,
+        loadDurationNs: loadMs * 1e6,
+      };
+    } catch (e) {
+      if (e instanceof OllamaError) throw e;
+      if (signal?.aborted) throw new OllamaError('cancelled', t('已取消'));
+      throw new OllamaError('server', e instanceof Error ? e.message : String(e));
+    } finally {
+      signal?.removeEventListener('abort', stop);
+    }
+  }
+}
+
+function parseArgs(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}

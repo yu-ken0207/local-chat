@@ -1,3 +1,4 @@
+import { isDeviceUrl } from '../lib/onDevice';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
@@ -674,6 +675,8 @@ export function ChatScreen(p: ChatScreenProps) {
           downloading={statusHost ? state.downloads[statusHost]?.find((j) => j.status === 'downloading') : undefined}
           noModels={!!statusHost && state.models[statusHost]?.loading === false && state.models[statusHost]?.list.length === 0 && !state.models[statusHost]?.error}
           onConnect={() => setConnect({ help: false })}
+          onUseThisPhone={store.canUseThisPhone() ? () => void store.useThisPhone() : undefined}
+          onThisPhone={isDeviceUrl(statusHost)}
           onHelp={() => setConnect({ help: true })}
           onPickModel={() => setSheetOpen(true)}
           onInvite={() => setMembersOpen(true)}
@@ -1014,6 +1017,8 @@ function EmptyState({
   noModels,
   downloading,
   onConnect,
+  onUseThisPhone,
+  onThisPhone,
   onHelp,
   onPickModel,
   onInvite,
@@ -1029,6 +1034,10 @@ function EmptyState({
   /** 這台電腦正在下載的模型（有的話先說進度） */
   downloading?: { model: string; completed: number; total: number };
   onConnect: () => void;
+  /** 這支手機能自己跑模型時才有：不用電腦，下載模型後直接在手機上聊 */
+  onUseThisPhone?: () => void;
+  /** 這段對話用的是這支手機（不是電腦） */
+  onThisPhone?: boolean;
   onHelp: () => void;
   onPickModel: () => void;
   /** 邀請 Agent 一起討論 */
@@ -1050,7 +1059,16 @@ function EmptyState({
           {scanning}
         </Text>
       ) : null}
-      {phase === 'noComputer' ? (
+      {phase === 'noComputer' && onUseThisPhone ? (
+        <>
+          <PrimaryButton text={t('在這支手機上開始')} onPress={onUseThisPhone} />
+          <Text style={styles.hint}>{t('下載一個約 2.5 GB 的模型，不用電腦、不用連網就能聊天。')}</Text>
+          <Pressable onPress={onConnect} accessibilityRole="button" style={({ pressed }) => [styles.invite, pressed && styles.pressed]}>
+            <SymbolView name="desktopcomputer" size={16} tintColor={C.accent} />
+            <Text style={styles.inviteText}>{t('想用更強的模型？連接你的電腦')}</Text>
+          </Pressable>
+        </>
+      ) : phase === 'noComputer' ? (
         <>
           <PrimaryButton text={t('連接你的電腦')} onPress={onConnect} />
           <Text style={styles.hint}>{t('需要一台開著 Local AI 小幫手的電腦，跟手機連同一個 Wi-Fi。')}</Text>
@@ -1068,6 +1086,11 @@ function EmptyState({
             {t('正在下載 {p0}…（{p1}%）', { p0: friendlyModelName(downloading.model), p1: downloading.total > 0 ? Math.floor((downloading.completed / downloading.total) * 100) : 0 })}
           </Text>
           <PrimaryButton text={t('查看下載')} onPress={onPickModel} />
+        </>
+      ) : phase === 'noModel' && noModels && onThisPhone && onUseThisPhone ? (
+        <>
+          <PrimaryButton text={t('下載模型')} onPress={onUseThisPhone} />
+          <Text style={styles.hint}>{t('這支手機上還沒有模型。下載一個約 2.5 GB 的模型就能開始聊天，建議連 Wi-Fi。')}</Text>
         </>
       ) : phase === 'noModel' && noModels ? (
         <>

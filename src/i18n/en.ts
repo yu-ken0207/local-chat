@@ -754,4 +754,13 @@ export const en: Record<string, string> = {
   "現在整理": "Condense now",
   "「現在整理」：把前面的對話整理成摘要，AI 之後看摘要加上最近的對話，手機上的訊息都還在。": "Condense now: turns the earlier conversation into a summary. The AI then sees the summary plus the recent messages. All messages stay on your phone.",
   "電腦上的 AI 出錯了（可能是電腦記憶體不夠），再試一次。": "The AI on your computer crashed (your computer may be low on memory). Try again.",
+  "在這支手機上開始": "Start on this phone",
+  "下載一個約 2.5 GB 的模型，不用電腦、不用連網就能聊天。": "Download a model of about 2.5 GB to chat without a computer or an internet connection.",
+  "想用更強的模型？連接你的電腦": "Want a stronger model? Connect your computer",
+  "這支手機上還沒有模型。下載一個約 2.5 GB 的模型就能開始聊天，建議連 Wi-Fi。": "There's no model on this phone yet. Download one of about 2.5 GB to start chatting. Wi-Fi recommended.",
+  "這支手機": "This phone",
+  "手機上沒有這個模型可以下載": "This model can't be downloaded to the phone",
+  "下載失敗：{p0}": "Download failed: {p0}",
+  "這支手機上還沒有這個模型": "This model isn't on this phone yet",
+  "手機載入模型失敗：{p0}": "Couldn't load the model on the phone: {p0}",
 };

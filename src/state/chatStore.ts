@@ -4,6 +4,7 @@ import { contextLevel, type ContextLevel } from '../lib/format';
 import { cleanTitle, fallbackTitle } from '../lib/title';
 import { REPLY_PROMPTS, buildChatMessages, defaultImageQuestion } from '../lib/history';
 import { pickDefaultModel } from '../lib/modelPick';
+import { DEFAULT_DEVICE_MODEL, DEVICE_URL, isDeviceUrl, type OnDeviceClient } from '../lib/onDevice';
 import { OllamaError, splitThink, type ChatMessage, type ChatResult, type DownloadJob, type Hardware, type HelperHello, type HelperInfo, type LoadedModel, type ModelInfo, type OllamaClient, type ThinkSetting } from '../lib/ollama';
 import type { Db } from '../store/db';
 import { ToolPermissionError, declinedPrompt, describeChanges, editedPrompt, unansweredPrompt, undonePrompt, needsConfirmation, parseArguments, toOllamaTools, toolGroupName, toolOffError, toolResultContent, toolSystemPrompt, toolsOffPrompt, validateInput, type PhoneTool, type ToolCall, type ToolGroup, type ToolInput } from '../lib/tools';
@@ -310,6 +311,8 @@ export type ChatDeps = {
   repo: Repo;
   /** token：透過小幫手連線時配對拿到的權杖 */
   client: (url: string, token?: string) => OllamaClient;
+  /** 在這支手機上跑模型（打包版才有；Expo Go、測試沒給就不能用） */
+  onDevice?: OnDeviceClient;
   /** 存小幫手權杖的地方（沒給就放記憶體，測試用） */
   secrets?: SecretStore;
   /** 配對時告訴電腦這支手機叫什麼 */
@@ -802,6 +805,7 @@ export class ChatStore {
 
   /** 連某台電腦用的連線（小幫手會帶上權杖） */
   private clientFor(url: string): OllamaClient {
+    if (isDeviceUrl(url) && this.deps.onDevice) return this.deps.onDevice as unknown as OllamaClient;
     const helperId = this.state.hosts.find((h) => h.url === url)?.helperId;
     return this.deps.client(url, helperId ? this.tokens.get(helperId) : undefined);
   }
@@ -903,6 +907,24 @@ export class ChatStore {
     const pick = pickDefaultModel(list, this.state.loaded[url] ?? []);
     if (pick) await this.selectModel(url, pick);
     return pick;
+  }
+
+  /** 這支手機能不能自己跑模型（不用電腦） */
+  canUseThisPhone(): boolean {
+    return !!this.deps.onDevice;
+  }
+
+  /** 改用這支手機跑模型：加進主機清單；模型還沒下載就開始下載，下載好會自動選好 */
+  async useThisPhone(): Promise<void> {
+    if (!this.deps.onDevice) return;
+    const { repo } = this.deps;
+    if (!this.state.hosts.some((h) => h.url === DEVICE_URL)) {
+      await repo.saveHost({ url: DEVICE_URL, label: t('這支手機'), source: 'manual', version: 'on-device' });
+      this.set({ hosts: await repo.listHosts() });
+    }
+    this.set({ hostStatus: { ...this.state.hostStatus, [DEVICE_URL]: { state: 'online', latencyMs: 0, version: 'on-device' } } });
+    const picked = await this.connectHost(DEVICE_URL);
+    if (!picked) await this.startDownload(DEVICE_URL, DEFAULT_DEVICE_MODEL);
   }
 
   /** 移除電腦（可以復原） */

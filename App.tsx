@@ -1,3 +1,5 @@
+import { createLlamaRuntime } from './src/lib/llamaRuntime';
+import { OnDeviceClient } from './src/lib/onDevice';
 import * as Clipboard from 'expo-clipboard';
 import * as Device from 'expo-device';
 import * as DocumentPicker from 'expo-document-picker';
@@ -77,7 +79,8 @@ export default function App() {
   useEffect(() => {
     (async () => {
       const repo = new Repo(await openPhoneDb());
-      const s = new ChatStore({ repo, client: (url, token) => new OllamaClient(url, { token }), secrets, deviceName, wifiIp, vpnOn, onEvent: haptic, deviceLanguage, openMemoryDb, tools: calendarTools(expoCalendarApi()), prompts: new PromptStore(loadShard) });
+      const runtime = createLlamaRuntime();
+      const s = new ChatStore({ repo, client: (url, token) => new OllamaClient(url, { token }), onDevice: runtime ? new OnDeviceClient(runtime) : undefined, secrets, deviceName, wifiIp, vpnOn, onEvent: haptic, deviceLanguage, openMemoryDb, tools: calendarTools(expoCalendarApi()), prompts: new PromptStore(loadShard) });
       await s.init();
       setStore(s);
     })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
