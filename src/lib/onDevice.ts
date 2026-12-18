@@ -19,7 +19,8 @@ export const DEVICE_MODELS: DeviceModel[] = [
     label: 'Qwen3 4B',
     url: 'https://huggingface.co/unsloth/Qwen3-4B-Thinking-2507-GGUF/resolve/main/Qwen3-4B-Thinking-2507-Q4_K_M.gguf',
     bytes: 2_497_280_256,
-    contextLength: 8192,
+    // 8192 時 14 Pro（6 GB）載入到一半被系統關掉：對話記憶區約 1.2 GB，加上模型超過 App 的記憶體上限
+    contextLength: 4096,
     vision: false,
   },
 ];

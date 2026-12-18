@@ -51,7 +51,17 @@ export function createLlamaRuntime(): LlamaRuntime | null {
     freeBytes: () => FileSystem.getFreeDiskStorageAsync(),
 
     async load(m): Promise<LlamaSession> {
-      const ctx = await llama.initLlama({ model: pathOf(m), n_ctx: m.contextLength, n_gpu_layers: 99, use_mlock: false });
+      // 省記憶體：對話記憶區用 q8_0（約省一半，要 flash attention）、每批少處理一點（計算暫存比較小）
+      const ctx = await llama.initLlama({
+        model: pathOf(m),
+        n_ctx: m.contextLength,
+        n_batch: 256,
+        n_gpu_layers: 99,
+        use_mlock: false,
+        flash_attn_type: 'auto',
+        cache_type_k: 'q8_0',
+        cache_type_v: 'q8_0',
+      });
       return {
         async completion(params, onPartial) {
           const r = await ctx.completion({ ...params, jinja: true, reasoning_format: 'auto' } as never, (d) =>
