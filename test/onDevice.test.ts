@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { waitFor } from '@testing-library/react-native';
-import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
+import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, type LlamaPartial, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
 import { OllamaError } from '../src/lib/ollama';
 import { ChatStore } from '../src/state/chatStore';
 import { Repo } from '../src/store/repo';
@@ -21,7 +21,7 @@ const done = (over: Partial<LlamaResult> = {}): LlamaResult => ({
 });
 
 /** 假的手機執行環境：記下收到什麼，照劇本回 */
-function fakeRuntime(opts: { downloaded?: boolean; reply?: (onPartial: (p: { content?: string; reasoning_content?: string }) => void) => Promise<LlamaResult>; failDownload?: boolean } = {}) {
+function fakeRuntime(opts: { downloaded?: boolean; reply?: (onPartial: (p: LlamaPartial) => void) => Promise<LlamaResult>; failDownload?: boolean } = {}) {
   let downloaded = opts.downloaded ?? false;
   const calls: { loads: number; releases: number; stops: number; params: any[] } = { loads: 0, releases: 0, stops: 0, params: [] };
   const runtime: LlamaRuntime = {
@@ -106,6 +106,32 @@ describe('OnDeviceClient', () => {
     const r = await c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [{ role: 'user', content: 'hi' }] }, (d) => deltas.push(d));
     expect(deltas).toEqual([{ thinking: '想' }, { thinking: '一下' }, { content: '你' }, { content: '好' }, { content: '！' }]);
     expect(r).toMatchObject({ toolCalls: [], doneReason: 'stop', evalCount: 3, promptEvalCount: 10, evalDurationNs: 20e6 });
+  });
+
+  it('沒拆出回答和思考時，改用原始全文', async () => {
+    const { runtime } = fakeRuntime({
+      downloaded: true,
+      reply: async (on) => {
+        on({ accumulated_text: '<think>想' });
+        on({ accumulated_text: '<think>想</think>你好' });
+        return done({ content: '', text: '<think>想</think>你好' });
+      },
+    });
+    const deltas: unknown[] = [];
+    await new OnDeviceClient(runtime).chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, (d) => deltas.push(d));
+    expect(deltas).toEqual([{ content: '<think>想' }, { content: '</think>你好' }]);
+  });
+
+  it('串流沒給、最後結果才有：照樣送出回答和思考', async () => {
+    const { runtime } = fakeRuntime({ downloaded: true, reply: async () => done({ content: '好', reasoning_content: '想' }) });
+    const deltas: unknown[] = [];
+    await new OnDeviceClient(runtime).chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, (d) => deltas.push(d));
+    expect(deltas).toEqual([{ thinking: '想' }, { content: '好' }]);
+  });
+
+  it('什麼都沒產生：說出診斷數字', async () => {
+    const { runtime } = fakeRuntime({ downloaded: true, reply: async () => done({ content: '', text: '', tokens_predicted: 0, stopped_eos: true }) });
+    await expect(new OnDeviceClient(runtime).chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {})).rejects.toThrow('手機上的模型沒有產生回答（tokens 0, eos, text 0）');
   });
 
   it('工具呼叫的參數字串解成物件；工具清單和 JSON 格式照樣送', async () => {

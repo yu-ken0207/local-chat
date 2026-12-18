@@ -34,9 +34,15 @@ export type LlamaMessage = {
   tool_call_id?: string;
 };
 
-export type LlamaPartial = { content?: string; reasoning_content?: string };
+/** accumulated_text：沒拆成回答／思考的原始全文（拆不出來時用） */
+export type LlamaPartial = { content?: string; reasoning_content?: string; accumulated_text?: string };
 export type LlamaResult = {
   content: string;
+  /** 原始全文（思考標記沒拆掉） */
+  text?: string;
+  reasoning_content?: string;
+  stopped_eos?: boolean;
+  stopped_word?: string;
   tool_calls?: { function: { name: string; arguments: string }; id?: string }[];
   tokens_predicted: number;
   tokens_evaluated: number;
@@ -209,14 +215,27 @@ export class OnDeviceClient {
             onDelta({ thinking: p.reasoning_content.slice(thinking.length) });
             thinking = p.reasoning_content;
           }
-          if (p.content && p.content.length > content.length && p.content.startsWith(content)) {
-            onDelta({ content: p.content.slice(content.length) });
-            content = p.content;
+          // 沒拆出回答和思考時改用原始全文（<think> 混在裡面時，chatStore 會再分出來）
+          const text = p.content ?? (p.reasoning_content === undefined ? p.accumulated_text : undefined);
+          if (text && text.length > content.length && text.startsWith(content)) {
+            onDelta({ content: text.slice(content.length) });
+            content = text;
           }
         }
       );
       if (signal?.aborted || r.interrupted) throw new OllamaError('cancelled', t('已取消'));
-      if (r.content && r.content.length > content.length && r.content.startsWith(content)) onDelta({ content: r.content.slice(content.length) });
+      if (!thinking && r.reasoning_content) {
+        onDelta({ thinking: r.reasoning_content });
+        thinking = r.reasoning_content;
+      }
+      const final = r.content || (r.reasoning_content ? '' : r.text ?? '');
+      if (final.length > content.length && final.startsWith(content)) onDelta({ content: final.slice(content.length) });
+      else if (final && !content) onDelta({ content: final });
+      if (final && !content) content = final;
+      if (!content && !thinking && !(r.tool_calls ?? []).length) {
+        const why = [`tokens ${r.tokens_predicted}`, r.stopped_eos ? 'eos' : '', r.stopped_word ? `stop "${r.stopped_word}"` : '', r.stopped_limit ? 'limit' : '', r.context_full ? 'context full' : '', `text ${(r.text ?? '').length}`].filter(Boolean).join(', ');
+        throw new OllamaError('server', t('手機上的模型沒有產生回答（{p0}）', { p0: why }), 'device');
+      }
       const toolCalls: ToolCall[] = (r.tool_calls ?? []).map((c, i) => ({ id: c.id || `call_${i}`, name: c.function.name, arguments: parseArgs(c.function.arguments) }));
       return {
         toolCalls,

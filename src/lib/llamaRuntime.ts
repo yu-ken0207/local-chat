@@ -65,10 +65,14 @@ export function createLlamaRuntime(): LlamaRuntime | null {
       return {
         async completion(params, onPartial) {
           const r = await ctx.completion({ ...params, jinja: true, reasoning_format: 'auto' } as never, (d) =>
-            onPartial({ content: d.content, reasoning_content: d.reasoning_content })
+            onPartial({ content: d.content, reasoning_content: d.reasoning_content, accumulated_text: d.accumulated_text })
           );
           return {
-            content: r.content ?? r.text ?? '',
+            content: r.content ?? '',
+            text: r.text,
+            reasoning_content: r.reasoning_content,
+            stopped_eos: r.stopped_eos,
+            stopped_word: r.stopped_word,
             tool_calls: r.tool_calls,
             tokens_predicted: r.tokens_predicted,
             tokens_evaluated: r.tokens_evaluated,
