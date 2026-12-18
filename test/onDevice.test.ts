@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { waitFor } from '@testing-library/react-native';
-import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, visibleText, type LlamaPartial, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
+import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, visibleText, withLanguageHint, ZH_HANT_HINT, type LlamaPartial, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
 import { OllamaError } from '../src/lib/ollama';
 import { ChatStore } from '../src/state/chatStore';
 import { Repo } from '../src/store/repo';
@@ -296,4 +296,11 @@ test('visibleText hides raw tool-call markup', () => {
   expect(visibleText('好的 <tool_call>{}</tool_call>')).toBe('好的');
   expect(visibleText('a < b')).toBe('a < b');
   expect(visibleText(undefined)).toBeUndefined();
+});
+
+test('withLanguageHint asks for Traditional Chinese only in the Chinese UI', () => {
+  const user = { role: 'user', content: '嗨' } as const;
+  expect(withLanguageHint([user], 'en')).toEqual([user]);
+  expect(withLanguageHint([user], 'zh-Hant')).toEqual([{ role: 'system', content: ZH_HANT_HINT }, user]);
+  expect(withLanguageHint([{ role: 'system', content: 'S' }, user], 'zh-Hant')[0].content).toBe(`S\n\n${ZH_HANT_HINT}`);
 });

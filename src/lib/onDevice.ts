@@ -2,7 +2,7 @@
  * 在這支手機上跑模型（不用電腦）：用跟 OllamaClient 一樣的介面，chatStore 不用分兩套。
  * 真正跑模型的部分（llama.rn、下載檔案）在 LlamaRuntime 裡，測試時換成假的。
  */
-import { t } from '../i18n';
+import { getLanguage, t } from '../i18n';
 import { OllamaError, type ChatDelta, type ChatMessage, type ChatResult, type HelperHello, type HelperInfo, type LoadedModel, type ModelInfo, type ThinkSetting } from './ollama';
 import type { ToolCall } from './tools';
 
@@ -222,7 +222,7 @@ export class OnDeviceClient {
       const opts = params.options ?? {};
       const r = await s.completion(
         {
-          messages: toLlamaMessages(params.messages),
+          messages: withLanguageHint(toLlamaMessages(params.messages), getLanguage()),
           ...(params.tools?.length ? { tools: params.tools, tool_choice: 'auto' } : {}),
           ...(params.format !== undefined ? { response_format: { type: 'json_schema', json_schema: { strict: true, schema: params.format } } } : {}),
           ...(typeof opts.num_predict === 'number' ? { n_predict: opts.num_predict } : {}),
@@ -294,4 +294,12 @@ export function visibleText(text: string | undefined): string | undefined {
     if (TOOL_TAG.startsWith(text.slice(-n))) return text.slice(0, -n);
   }
   return text;
+}
+
+/** 手機上的小模型常混用簡體字（實測 2026-12-18 回「有什么」）：中文介面時在系統提示最後要求繁體 */
+export const ZH_HANT_HINT = '回答中文時一律用繁體中文（台灣用語），不要用簡體字。'; // i18n-ignore
+export function withLanguageHint(messages: LlamaMessage[], lang: string): LlamaMessage[] {
+  if (lang !== 'zh-Hant') return messages;
+  if (messages[0]?.role === 'system') return [{ ...messages[0], content: `${messages[0].content}\n\n${ZH_HANT_HINT}` }, ...messages.slice(1)];
+  return [{ role: 'system', content: ZH_HANT_HINT }, ...messages];
 }
