@@ -46,7 +46,11 @@
       "@react-native-community/datetimepicker",
       "expo-asset",
       "llama.rn",
-      "expo-build-properties"
+      "expo-build-properties",
+      "expo-sharing",
+      "expo-sqlite",
+      "expo-status-bar",
+      "expo-font"
     ],
     "extra": {
       "eas": {
