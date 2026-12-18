@@ -695,7 +695,8 @@ export function ChatScreen(p: ChatScreenProps) {
               onCopyCode={copy}
               onLongPress={messageMenu}
               onRetry={() => void store.retry()}
-              onHelp={() => setConnect({ help: true })}
+              // 在這支手機上跑時，錯誤跟連線無關，不給「連線說明」
+              onHelp={isDeviceUrl(session?.hostUrl) ? undefined : () => setConnect({ help: true })}
               onCopy={() => copy(m.content)}
               onRegenerate={() => confirmLater(m, () => store.regenerate(m.id))}
               onSwitchVersion={(delta) => void store.switchVersion(m.id, delta)}

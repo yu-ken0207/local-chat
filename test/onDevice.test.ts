@@ -145,6 +145,36 @@ describe('OnDeviceClient', () => {
     expect(calls.params[0]).toMatchObject({ tools: [{ type: 'function' }], tool_choice: 'auto', n_predict: 50, response_format: { type: 'json_schema', json_schema: { schema: { type: 'object' } } } });
   });
 
+  it('同時叫兩次：排隊做，不會同時跑（取標題和下一句不會撞在一起）', async () => {
+    let running = 0;
+    let most = 0;
+    const { runtime } = fakeRuntime({
+      downloaded: true,
+      reply: async () => {
+        running++;
+        most = Math.max(most, running);
+        await new Promise((r) => setTimeout(r, 20));
+        running--;
+        return done({ content: '好' });
+      },
+    });
+    const c = new OnDeviceClient(runtime);
+    const one = c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {});
+    const two = c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {});
+    await Promise.all([one, two]);
+    expect(most).toBe(1);
+  });
+
+  it('前一個失敗，後面排隊的照樣做', async () => {
+    let n = 0;
+    const { runtime } = fakeRuntime({ downloaded: true, reply: async () => (n++ === 0 ? Promise.reject(new Error('boom')) : done({ content: '好' })) });
+    const c = new OnDeviceClient(runtime);
+    const one = c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {}).catch((e) => e);
+    const two = c.chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {});
+    expect(((await one) as Error).message).toBe('手機上的模型出錯了：boom');
+    await expect(two).resolves.toMatchObject({ doneReason: 'stop' });
+  });
+
   it('模型只載入一次；卸載會釋放', async () => {
     const { runtime, calls } = fakeRuntime({ downloaded: true });
     const c = new OnDeviceClient(runtime);

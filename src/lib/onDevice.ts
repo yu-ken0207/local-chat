@@ -112,6 +112,8 @@ export function toLlamaMessages(messages: ChatMessage[]): LlamaMessage[] {
 export class OnDeviceClient {
   private session: { name: string; s: LlamaSession } | null = null;
   private loading: Promise<LlamaSession> | null = null;
+  /** 手機上的模型一次只能做一件事（同時叫會回 Context is busy）：回答、取標題、整理摘要都排隊 */
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly runtime: LlamaRuntime) {}
 
@@ -186,7 +188,17 @@ export class OnDeviceClient {
     }
   }
 
-  async chat(
+  chat(
+    params: { model: string; messages: ChatMessage[]; think?: ThinkSetting; tools?: unknown[]; format?: unknown; options?: Record<string, unknown> },
+    onDelta: (delta: ChatDelta) => void,
+    signal?: AbortSignal
+  ): Promise<ChatResult> {
+    const run = this.queue.then(() => this.chatNow(params, onDelta, signal));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  private async chatNow(
     params: { model: string; messages: ChatMessage[]; think?: ThinkSetting; tools?: unknown[]; format?: unknown; options?: Record<string, unknown> },
     onDelta: (delta: ChatDelta) => void,
     signal?: AbortSignal
@@ -249,7 +261,7 @@ export class OnDeviceClient {
     } catch (e) {
       if (e instanceof OllamaError) throw e;
       if (signal?.aborted) throw new OllamaError('cancelled', t('已取消'));
-      throw new OllamaError('server', e instanceof Error ? e.message : String(e));
+      throw new OllamaError('server', t('手機上的模型出錯了：{p0}', { p0: e instanceof Error ? e.message : String(e) }), 'device');
     } finally {
       signal?.removeEventListener('abort', stop);
     }
