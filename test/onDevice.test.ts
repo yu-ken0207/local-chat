@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { waitFor } from '@testing-library/react-native';
-import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, type LlamaPartial, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
+import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, visibleText, type LlamaPartial, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
 import { OllamaError } from '../src/lib/ollama';
 import { ChatStore } from '../src/state/chatStore';
 import { Repo } from '../src/store/repo';
@@ -139,7 +139,7 @@ describe('OnDeviceClient', () => {
 
   it('什麼都沒產生：說出診斷數字', async () => {
     const { runtime } = fakeRuntime({ downloaded: true, reply: async () => done({ content: '', text: '', tokens_predicted: 0, stopped_eos: true }) });
-    await expect(new OnDeviceClient(runtime).chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {})).rejects.toThrow('手機上的模型沒有產生回答（tokens 0, eos, text 0）');
+    await expect(new OnDeviceClient(runtime).chat({ model: DEFAULT_DEVICE_MODEL, messages: [] }, () => {})).rejects.toThrow('這段對話太長，手機上的模型放不下了。請開一段新對話再問（tokens 0, eos, text 0）');
   });
 
   it('工具呼叫的參數字串解成物件；工具清單和 JSON 格式照樣送', async () => {
@@ -288,4 +288,12 @@ describe('ChatStore：在這支手機上開始', () => {
     await again.init();
     await waitFor(() => expect(again.getState().hostStatus[DEVICE_URL]?.state).toBe('online'));
   });
+});
+
+test('visibleText hides raw tool-call markup', () => {
+  expect(visibleText('<tool_call>\n{"name":"x"}')).toBe('');
+  expect(visibleText('好的<tool_ca')).toBe('好的');
+  expect(visibleText('好的 <tool_call>{}</tool_call>')).toBe('好的');
+  expect(visibleText('a < b')).toBe('a < b');
+  expect(visibleText(undefined)).toBeUndefined();
 });

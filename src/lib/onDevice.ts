@@ -234,7 +234,7 @@ export class OnDeviceClient {
             thinking = p.reasoning_content;
           }
           // 沒拆出回答和思考時改用原始全文（<think> 混在裡面時，chatStore 會再分出來）
-          const text = p.content ?? (p.reasoning_content === undefined ? p.accumulated_text : undefined);
+          const text = visibleText(p.content ?? (p.reasoning_content === undefined ? p.accumulated_text : undefined));
           if (text && text.length > content.length && text.startsWith(content)) {
             onDelta({ content: text.slice(content.length) });
             content = text;
@@ -246,12 +246,14 @@ export class OnDeviceClient {
         onDelta({ thinking: r.reasoning_content });
         thinking = r.reasoning_content;
       }
-      const final = r.content || (r.reasoning_content ? '' : r.text ?? '');
+      const final = visibleText(r.content || (r.reasoning_content ? '' : r.text ?? '')) ?? '';
       if (final.length > content.length && final.startsWith(content)) onDelta({ content: final.slice(content.length) });
       else if (final && !content) onDelta({ content: final });
       if (final && !content) content = final;
       if (!content && !thinking && !(r.tool_calls ?? []).length) {
         const why = [`tokens ${r.tokens_predicted}`, r.stopped_eos ? 'eos' : '', r.stopped_word ? `stop "${r.stopped_word}"` : '', r.stopped_limit ? 'limit' : '', r.context_full ? 'context full' : '', `text ${(r.text ?? '').length}`].filter(Boolean).join(', ');
+        // 實測（2026-12-18）：上下文快滿時 llama.rn 不報 context full，只回 0 個字
+        if (!r.tokens_predicted) throw new OllamaError('server', t('這段對話太長，手機上的模型放不下了。請開一段新對話再問（{p0}）', { p0: why }), 'device');
         throw new OllamaError('server', t('手機上的模型沒有產生回答（{p0}）', { p0: why }), 'device');
       }
       const toolCalls: ToolCall[] = (r.tool_calls ?? []).map((c, i) => ({ id: c.id || `call_${i}`, name: c.function.name, arguments: parseArgs(c.function.arguments) }));
@@ -280,4 +282,16 @@ function parseArgs(raw: string): unknown {
   } catch {
     return raw;
   }
+}
+
+const TOOL_TAG = '<tool_call>';
+/** 模型呼叫工具時，原始文字裡的 <tool_call>…（llama.rn 另外拆成 tool_calls）不給使用者看；結尾可能是標籤開頭的字也先留著 */
+export function visibleText(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  const at = text.indexOf(TOOL_TAG);
+  if (at >= 0) return text.slice(0, at).trimEnd();
+  for (let n = Math.min(TOOL_TAG.length - 1, text.length); n > 0; n--) {
+    if (TOOL_TAG.startsWith(text.slice(-n))) return text.slice(0, -n);
+  }
+  return text;
 }

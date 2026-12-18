@@ -766,4 +766,5 @@ export const en: Record<string, string> = {
   "手機空間不夠：模型要 {p0}，目前只剩 {p1}。請再清出約 {p2} 後重試。": "Not enough space on the phone: the model needs {p0} and only {p1} is free. Free up about {p2} and try again.",
   "手機上的模型沒有產生回答（{p0}）": "The model on the phone produced no answer ({p0})",
   "手機上的模型出錯了：{p0}": "The model on the phone ran into an error: {p0}",
+  "這段對話太長，手機上的模型放不下了。請開一段新對話再問（{p0}）": "This conversation is too long for the model on the phone. Start a new conversation and ask again ({p0})",
 };
