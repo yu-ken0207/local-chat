@@ -1,0 +1,38 @@
+name: iOS build
+
+# Builds the iOS app on a GitHub-hosted Mac with `eas build --local`, using the
+# signing credentials stored on EAS. Run it by hand from the Actions tab.
+# The .ipa is kept as an artifact for one day; upload it to App Store Connect
+# with `eas submit -p ios --path <file>`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Build
+        # Keep the App ID capabilities (Increased Memory Limit, Extended Virtual
+        # Addressing) that EAS would otherwise turn off.
+        env:
+          EXPO_NO_CAPABILITY_SYNC: '1'
+        run: eas build -p ios --profile production --local --non-interactive --output build/app.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: build/app.ipa
+          retention-days: 1
