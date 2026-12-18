@@ -9,8 +9,10 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "在區網裡尋找 Ollama 主機"
-      }
+        "NSLocalNetworkUsageDescription": "在區網裡尋找 Ollama 主機",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bundleIdentifier": "app.yukailab.localai"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +21,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "app.yukailab.localai"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -44,6 +47,12 @@
       "expo-asset",
       "llama.rn",
       "expo-build-properties"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bc1e56e5-417b-4b7e-a52b-2531d820f418"
+      }
+    },
+    "owner": "kx.kken"
   }
 }
