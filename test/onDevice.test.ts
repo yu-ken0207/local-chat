@@ -64,7 +64,7 @@ describe('OnDeviceClient', () => {
     const list = await c.listModels();
     expect(list.map((m) => m.name)).toEqual([DEFAULT_DEVICE_MODEL]);
     expect(list[0].tools).toBe(true);
-    expect(list[0].think).toEqual({ kind: 'always' });
+    expect(list[0].think).toBeNull();
   });
 
   it('空間不夠就不下載，說要再清多少', async () => {
@@ -76,6 +76,14 @@ describe('OnDeviceClient', () => {
     expect(err.code).toBe('no_space');
     expect(err.message).toBe('手機空間不夠：模型要 2.5 GB，目前只剩 2.6 GB。請再清出約 0.9 GB 後重試。');
     expect(downloaded).toBe(false);
+  });
+
+  it('下載前先刪掉不在清單裡的舊模型（換模型時騰出空間）', async () => {
+    const { runtime } = fakeRuntime();
+    const kept: string[][] = [];
+    const c = new OnDeviceClient({ ...runtime, removeOthers: async (keep) => { kept.push(keep.map((m) => m.name)); } });
+    await c.pull(DEFAULT_DEVICE_MODEL, () => {});
+    expect(kept).toEqual([[DEFAULT_DEVICE_MODEL]]);
   });
 
   it('空間夠就照常下載', async () => {
@@ -254,6 +262,20 @@ describe('ChatStore：在這支手機上開始', () => {
     await store.useThisPhone();
     expect(store.getState().session?.model).toBe(DEFAULT_DEVICE_MODEL);
     expect(store.getState().downloads[DEVICE_URL] ?? []).toEqual([]);
+  });
+
+  it('手機上的模型換過：對話不再指著舊模型，可以重新下載', async () => {
+    const repo = new Repo(memoryDb());
+    const first = new ChatStore({ repo, client: new FakeOllamaNet().client, onDevice: new OnDeviceClient(fakeRuntime({ downloaded: true }).runtime), wifiIp: async () => null, autoScan: false });
+    await first.init();
+    await first.useThisPhone();
+    const s = first.getState().session!;
+    await repo.updateSession(s.id, { model: 'qwen3-4b-thinking' });
+    const again = new ChatStore({ repo, client: new FakeOllamaNet().client, onDevice: new OnDeviceClient(fakeRuntime().runtime), wifiIp: async () => null, autoScan: false });
+    await again.init();
+    await waitFor(() => expect(again.getState().session?.model).toBeNull());
+    await again.useThisPhone();
+    await waitFor(() => expect(again.getState().session?.model).toBe(DEFAULT_DEVICE_MODEL));
   });
 
   it('重開 App：這支手機還在、標成在線', async () => {

@@ -664,7 +664,7 @@ export class ChatStore {
   private async createSessionFromLast(): Promise<Session> {
     const { repo } = this.deps;
     const hostUrl = await repo.getSetting(SETTING_LAST_HOST);
-    const model = await repo.getSetting(SETTING_LAST_MODEL);
+    const model = (await repo.getSetting(SETTING_LAST_MODEL)) || null;
     const info = hostUrl ? this.state.models[hostUrl]?.list.find((m) => m.name === model) : undefined;
     return repo.createSession({ hostUrl, model, think: info ? defaultThink(info) : null });
   }
@@ -967,8 +967,15 @@ export class ChatStore {
         loaded: { ...this.state.loaded, [url]: loaded },
       });
       void this.loadHelperInfo(url);
-      // 對話記得的模型如果原本沒有思考設定，補上預設值
       const s = this.state.session;
+      // 這支手機上的模型換過（舊的刪了）：對話不要再指著不存在的模型，畫面才會給「下載模型」
+      if (isDeviceUrl(url) && s && s.hostUrl === url && s.model && !list.some((m) => m.name === s.model)) {
+        await this.deps.repo.updateSession(s.id, { hostUrl: url, model: null, think: null });
+        await this.deps.repo.setSetting(SETTING_LAST_MODEL, '');
+        this.set({ session: { ...s, model: null, think: null } });
+        return;
+      }
+      // 對話記得的模型如果原本沒有思考設定，補上預設值
       if (s && s.hostUrl === url && s.model && s.think === null) {
         const info = list.find((m) => m.name === s.model);
         if (info?.think) await this.setThink(defaultThink(info));

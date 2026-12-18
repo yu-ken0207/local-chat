@@ -12,13 +12,16 @@ export const isDeviceUrl = (url: string | null | undefined) => url === DEVICE_UR
 
 export type DeviceModel = { name: string; label: string; url: string; bytes: number; contextLength: number; vision: boolean };
 
-/** 手機上可以用的模型：K5 題庫做完整個流程 88%（2026-12-18），只看文字幾乎全對 */
+/**
+ * 手機上可以用的模型。不思考版：K5 題庫做完整個流程 68%（思考版 88%），
+ * 但思考版在 14 Pro 上一句要等約 3 分半、一次請求就吃掉近一半上下文（2026-12-18 實測），改用不思考版。
+ */
 export const DEVICE_MODELS: DeviceModel[] = [
   {
-    name: 'qwen3-4b-thinking',
+    name: 'qwen3-4b-instruct',
     label: 'Qwen3 4B',
-    url: 'https://huggingface.co/unsloth/Qwen3-4B-Thinking-2507-GGUF/resolve/main/Qwen3-4B-Thinking-2507-Q4_K_M.gguf',
-    bytes: 2_497_280_256,
+    url: 'https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf',
+    bytes: 2_497_281_120,
     // 8192 時 14 Pro（6 GB）載入到一半被系統關掉：對話記憶區約 1.2 GB，加上模型超過 App 的記憶體上限
     contextLength: 4096,
     vision: false,
@@ -67,6 +70,8 @@ export type LlamaRuntime = {
   has(model: DeviceModel): Promise<boolean>;
   download(model: DeviceModel, onProgress: (completed: number, total: number) => void, signal?: AbortSignal): Promise<void>;
   load(model: DeviceModel): Promise<LlamaSession>;
+  /** 刪掉不在清單裡的舊模型檔（換模型時騰出空間） */
+  removeOthers?(keep: DeviceModel[]): Promise<void>;
   /** 手機還剩多少空間（位元組）；不知道就不給 */
   freeBytes?(): Promise<number>;
 };
@@ -81,7 +86,7 @@ function modelInfo(m: DeviceModel): ModelInfo {
   return {
     name: m.name,
     vision: m.vision,
-    think: { kind: 'always' },
+    think: null,
     contextLength: m.contextLength,
     family: 'qwen3',
     parameterSize: '4B',
@@ -146,6 +151,7 @@ export class OnDeviceClient {
   async pull(model: string, onProgress: (completed: number, total: number) => void, signal?: AbortSignal): Promise<void> {
     const m = findModel(model);
     if (!m) throw new OllamaError('http', t('手機上沒有這個模型可以下載'), 'not_found', 404);
+    await this.runtime.removeOthers?.(DEVICE_MODELS).catch(() => {});
     const free = await this.runtime.freeBytes?.().catch(() => null);
     if (typeof free === 'number' && free < m.bytes + SPACE_MARGIN_BYTES) {
       throw new OllamaError('http', t('手機空間不夠：模型要 {p0}，目前只剩 {p1}。請再清出約 {p2} 後重試。', { p0: gb(m.bytes), p1: gb(free), p2: gb(m.bytes + SPACE_MARGIN_BYTES - free) }), 'no_space');

@@ -50,6 +50,12 @@ export function createLlamaRuntime(): LlamaRuntime | null {
 
     freeBytes: () => FileSystem.getFreeDiskStorageAsync(),
 
+    async removeOthers(keep) {
+      const names = await FileSystem.readDirectoryAsync(dir()).catch(() => [] as string[]);
+      const wanted = new Set(keep.map((m) => `${m.name}.gguf`));
+      for (const f of names) if (!wanted.has(f)) await FileSystem.deleteAsync(`${dir()}${f}`, { idempotent: true });
+    },
+
     async load(m): Promise<LlamaSession> {
       // 省記憶體：對話記憶區用 q8_0（約省一半，要 flash attention）、每批少處理一點（計算暫存比較小）
       const ctx = await llama.initLlama({
