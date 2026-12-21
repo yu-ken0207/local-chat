@@ -29,6 +29,7 @@
     "expo-system-ui": "~58.0.7",
     "llama.rn": "^0.13.0",
     "marked": "^18.1.2",
+    "opencc-js": "1.4.2",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-keyboard-controller": "1.22.7",

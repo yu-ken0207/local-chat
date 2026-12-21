@@ -2,6 +2,7 @@
  * 在這支手機上跑模型（不用電腦）：用跟 OllamaClient 一樣的介面，chatStore 不用分兩套。
  * 真正跑模型的部分（llama.rn、下載檔案）在 LlamaRuntime 裡，測試時換成假的。
  */
+import { Converter } from 'opencc-js/cn2t';
 import { getLanguage, t } from '../i18n';
 import { OllamaError, type ChatDelta, type ChatMessage, type ChatResult, type HelperHello, type HelperInfo, type LoadedModel, type ModelInfo, type ThinkSetting } from './ollama';
 import type { ToolCall } from './tools';
@@ -218,6 +219,19 @@ export class OnDeviceClient {
     // llama.rn 的部分結果是累積到目前為止的全文，這裡換成「多了哪些字」
     let content = '';
     let thinking = '';
+    const toHant = getLanguage() === 'zh-Hant' ? zhHant() : null;
+    /** 把目前的全文（轉成繁體後）多出來的部分送出；串流中留最後幾個字，詞還沒打完時轉換結果可能會變 */
+    const emit = (text: string, done: boolean) => {
+      const full = toHant ? toHant(text) : text;
+      const upTo = done ? full.length : Math.max(0, full.length - (toHant ? HANT_HOLD : 0));
+      if (upTo > content.length && full.startsWith(content)) {
+        onDelta({ content: full.slice(content.length, upTo) });
+        content = full.slice(0, upTo);
+      } else if (done && !content) {
+        onDelta({ content: full });
+        content = full;
+      }
+    };
     try {
       const opts = params.options ?? {};
       const r = await s.completion(
@@ -235,10 +249,7 @@ export class OnDeviceClient {
           }
           // 沒拆出回答和思考時改用原始全文（<think> 混在裡面時，chatStore 會再分出來）
           const text = visibleText(p.content ?? (p.reasoning_content === undefined ? p.accumulated_text : undefined));
-          if (text && text.length > content.length && text.startsWith(content)) {
-            onDelta({ content: text.slice(content.length) });
-            content = text;
-          }
+          if (text) emit(text, false);
         }
       );
       if (signal?.aborted || r.interrupted) throw new OllamaError('cancelled', t('已取消'));
@@ -247,9 +258,7 @@ export class OnDeviceClient {
         thinking = r.reasoning_content;
       }
       const final = visibleText(r.content || (r.reasoning_content ? '' : r.text ?? '')) ?? '';
-      if (final.length > content.length && final.startsWith(content)) onDelta({ content: final.slice(content.length) });
-      else if (final && !content) onDelta({ content: final });
-      if (final && !content) content = final;
+      if (final) emit(final, true);
       if (!content && !thinking && !(r.tool_calls ?? []).length) {
         const why = [`tokens ${r.tokens_predicted}`, r.stopped_eos ? 'eos' : '', r.stopped_word ? `stop "${r.stopped_word}"` : '', r.stopped_limit ? 'limit' : '', r.context_full ? 'context full' : '', `text ${(r.text ?? '').length}`].filter(Boolean).join(', ');
         // 實測（2026-12-18）：上下文快滿時 llama.rn 不報 context full，只回 0 個字
@@ -302,4 +311,12 @@ export function withLanguageHint(messages: LlamaMessage[], lang: string): LlamaM
   if (lang !== 'zh-Hant') return messages;
   if (messages[0]?.role === 'system') return [{ ...messages[0], content: `${messages[0].content}\n\n${ZH_HANT_HINT}` }, ...messages.slice(1)];
   return [{ role: 'system', content: ZH_HANT_HINT }, ...messages];
+}
+
+/** 提示要求繁體，4B 模型還是會寫出「什么」（實測 2026-12-18）：中文介面時把回答轉成台灣繁體用語 */
+const HANT_HOLD = 3;
+let hantConverter: ((text: string) => string) | null = null;
+export function zhHant(): (text: string) => string {
+  hantConverter ??= Converter({ from: 'cn', to: 'twp' });
+  return hantConverter;
 }

@@ -1,8 +1,9 @@
+import { setLanguage } from '../src/i18n';
 /**
  * @jest-environment node
  */
 import { waitFor } from '@testing-library/react-native';
-import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, visibleText, withLanguageHint, ZH_HANT_HINT, type LlamaPartial, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
+import { DEFAULT_DEVICE_MODEL, DEVICE_URL, OnDeviceClient, toLlamaMessages, visibleText, zhHant, withLanguageHint, ZH_HANT_HINT, type LlamaPartial, type LlamaResult, type LlamaRuntime, type LlamaSession } from '../src/lib/onDevice';
 import { OllamaError } from '../src/lib/ollama';
 import { ChatStore } from '../src/state/chatStore';
 import { Repo } from '../src/store/repo';
@@ -54,6 +55,8 @@ function fakeRuntime(opts: { downloaded?: boolean; reply?: (onPartial: (p: Llama
 }
 
 describe('OnDeviceClient', () => {
+  afterEach(() => setLanguage('zh-Hant'));
+
   it('還沒下載時沒有模型；下載好才列出來', async () => {
     const { runtime } = fakeRuntime();
     const c = new OnDeviceClient(runtime);
@@ -99,6 +102,7 @@ describe('OnDeviceClient', () => {
   });
 
   it('串流的累積全文換成逐段的字，思考和回答分開', async () => {
+    setLanguage('en'); // 中文介面會先留最後幾個字再轉繁體，分段不同
     const { runtime } = fakeRuntime({
       downloaded: true,
       reply: async (on) => {
@@ -116,7 +120,23 @@ describe('OnDeviceClient', () => {
     expect(r).toMatchObject({ toolCalls: [], doneReason: 'stop', evalCount: 3, promptEvalCount: 10, evalDurationNs: 20e6 });
   });
 
+  it('中文介面時把回答轉成繁體，串流中先留最後幾個字', async () => {
+    setLanguage('zh-Hant');
+    const { runtime } = fakeRuntime({
+      downloaded: true,
+      reply: async (on) => {
+        on({ content: '有什么信' });
+        on({ content: '有什么信息吗' });
+        return done({ content: '有什么信息吗？' });
+      },
+    });
+    const deltas: { content?: string }[] = [];
+    await new OnDeviceClient(runtime).chat({ model: DEFAULT_DEVICE_MODEL, messages: [{ role: 'user', content: 'hi' }] }, (d) => deltas.push(d));
+    expect(deltas.map((d) => d.content).join('')).toBe('有什麼資訊嗎？');
+  });
+
   it('沒拆出回答和思考時，改用原始全文', async () => {
+    setLanguage('en'); // 中文介面會先留最後幾個字再轉繁體，分段不同
     const { runtime } = fakeRuntime({
       downloaded: true,
       reply: async (on) => {
@@ -303,4 +323,9 @@ test('withLanguageHint asks for Traditional Chinese only in the Chinese UI', () 
   expect(withLanguageHint([user], 'en')).toEqual([user]);
   expect(withLanguageHint([user], 'zh-Hant')).toEqual([{ role: 'system', content: ZH_HANT_HINT }, user]);
   expect(withLanguageHint([{ role: 'system', content: 'S' }, user], 'zh-Hant')[0].content).toBe(`S\n\n${ZH_HANT_HINT}`);
+});
+
+test('zhHant converts Simplified to Taiwan Traditional and leaves Traditional alone', () => {
+  expect(zhHant()('有什么我可以帮你的吗？软件信息')).toBe('有什麼我可以幫你的嗎？軟體資訊');
+  expect(zhHant()('已為你設定明天早上九點的繳電費提醒。')).toBe('已為你設定明天早上九點的繳電費提醒。');
 });
