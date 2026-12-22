@@ -37,7 +37,7 @@ An iPhone app for chatting with AI that you run yourself: a small model right on
 - Photos from the camera or several from the library, for models that understand images
 - Thinking switch for reasoning models
 - Multi-agent discussions: several agents talk in one chat (free-for-all, moderator, round-robin, or only when @mentioned), with 788 built-in roles, pixel-art avatars, votes, conclusion cards, and notes for each agent
-- Phone actions: the AI can look at your calendar, add events, and set reminders (you confirm on a card first, and you can undo). It can also look up contacts, write a text message, start a call, and open directions in Apple Maps; these open the iOS screen where you tap Send, Call, or Go yourself.
+- Phone actions: the AI can look at your calendar, add events, and set reminders (you confirm on a card first, and you can undo). It can also look up contacts, write a text message, start a call, and open directions in Apple Maps. Messages and calls open the iOS screen where you tap Send or Call yourself; directions ask on a card first, since Maps opens right away.
 - Context gauge in the top-right corner. At 80%, the app quietly condenses earlier messages into a summary instead of asking you to start a new chat.
 - Download models from the phone, with suggestions based on the computer's memory and GPU. With the helper, downloads run on the computer and keep going after you close the app.
 - Preload and unload models; regenerate (old answers are kept), edit and resend, undo deletes, and Recently Deleted for 30 days

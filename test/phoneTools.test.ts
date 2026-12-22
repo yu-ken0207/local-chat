@@ -28,13 +28,13 @@ function tools(api = new FakePhone()) {
   return { api, list, find: by('find_contact'), send: by('send_message'), call: by('phone_call'), navigate: by('navigate') };
 }
 
-test('傳訊息、打電話、導航由 iOS 自己的畫面確認，不跳確認卡；找聯絡人直接做', () => {
+test('傳訊息、打電話由 iOS 自己的畫面確認；導航沒有，要跳確認卡；找聯絡人直接做', () => {
   const { list } = tools();
   expect(list.map((x) => [x.name, needsConfirmation(x)])).toEqual([
     ['find_contact', false],
     ['send_message', false],
     ['phone_call', false],
-    ['navigate', false],
+    ['navigate', true],
   ]);
 });
 

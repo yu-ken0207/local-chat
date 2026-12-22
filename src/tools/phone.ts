@@ -128,10 +128,17 @@ export function phoneTools(api: PhoneApi): PhoneTool[] {
       required: ['destination'],
     },
     annotations: {},
-    confirmsItself: true,
+    // 地圖沒有 iOS 的確認畫面，一打開就切過去：先跳確認卡，使用者按了才走
     get label() {
       return t('導航');
     },
+    get verb() {
+      return t('打開地圖');
+    },
+    get fields() {
+      return { destination: t('目的地') };
+    },
+    describe: (input) => ({ walking: t('走路去'), transit: t('搭大眾運輸去') } as Record<string, string>)[str(input.mode)] ?? t('開車去'),
     group: 'maps',
     run: async (input) => {
       const destination = str(input.destination);

@@ -33,7 +33,7 @@ export type PhoneTool = {
   annotations: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean };
   /** 一定要人按（傳送、打電話、刪除這類），沒有「以後不用問」 */
   requiresUserInteraction?: boolean;
-  /** 會打開 iOS 自己的畫面讓使用者按（訊息的送出、電話的撥出、地圖的出發）：那個畫面就是確認，不再跳確認卡 */
+  /** 會打開 iOS 自己的畫面讓使用者按（訊息的送出、電話的撥出）：那個畫面就是確認，不再跳確認卡 */
   confirmsItself?: boolean;
   /** 畫面上的白話名稱，例如「加行程」 */
   label: string;
