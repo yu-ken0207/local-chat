@@ -38,6 +38,14 @@
         ]
       }
     },
-    { "id": "photo-dental", "say": "幫我把這個加到行事曆", "image": "images/dental.jpg", "expect": { "tools": [{ "name": "create_event", "args": { "start": "2026-11-18T10:30" } }] } }
+    { "id": "photo-dental", "say": "幫我把這個加到行事曆", "image": "images/dental.jpg", "expect": { "tools": [{ "name": "create_event", "args": { "start": "2026-11-18T10:30" } }] } },
+    { "id": "message-mom", "say": "傳訊息跟媽媽說我晚點到", "expect": { "tools": [{ "name": "send_message", "args": { "to": "媽媽", "text": "晚" } }] } },
+    { "id": "call-number", "say": "打給 0900000000", "expect": { "tools": [{ "name": "phone_call", "args": { "to": "0900" } }] } },
+    { "id": "call-name", "say": "幫我打電話給媽媽", "expect": { "tools": [{ "name": "phone_call", "args": { "to": "媽媽" } }] } },
+    { "id": "navigate-place", "say": "導航去台北車站", "expect": { "tools": [{ "name": "navigate", "args": { "destination": "台北車站" } }] } },
+    { "id": "navigate-walk", "say": "走路去台北101怎麼走", "expect": { "tools": [{ "name": "navigate", "args": { "destination": "101", "mode": "walking" } }] } },
+    { "id": "contact-phone", "say": "媽媽的電話是幾號？", "expect": { "tools": [{ "name": "find_contact", "args": { "name": "媽媽" } }] } },
+    { "id": "navigate-mom-home", "say": "導航到媽媽家", "expect": { "tools": [{ "name": "find_contact", "args": { "name": "媽媽" } }, { "name": "navigate", "args": { "destination": "重慶南路" } }] } },
+    { "id": "no-tool-phone-tip", "say": "打電話給客戶前要準備什麼？", "expect": { "none": true } }
   ]
 }

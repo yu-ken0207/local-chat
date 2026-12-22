@@ -17,6 +17,7 @@ import { REPLY_PROMPTS } from '../../src/lib/history';
 import { parseArguments, parseLocal, toOllamaTools, toolSystemPrompt, validateInput, type PhoneTool } from '../../src/lib/tools';
 import { askUserTool } from '../../src/tools/ask';
 import { calendarTools, type CalendarApi } from '../../src/tools/calendar';
+import { phoneTools, type PhoneApi } from '../../src/tools/phone';
 
 type Expected = { name: string; args?: Record<string, string | number | boolean> };
 type Case = { id: string; say: string; image?: string; lang?: 'zh-Hant' | 'en'; expect: { tools?: Expected[]; none?: boolean; noWrite?: boolean } };
@@ -41,12 +42,14 @@ const noop = (() => {
   throw new Error('not used');
 }) as never;
 const api: CalendarApi = { allowCalendar: noop, allowReminders: noop, calendars: noop, defaultCalendarId: noop, events: noop, createEvent: noop, deleteEvent: noop, createReminder: noop, deleteReminder: noop };
-const tools: PhoneTool[] = [...calendarTools(api), askUserTool()];
-const WRITE = new Set(['create_event', 'create_reminder']);
-const READ = new Set(['list_calendars', 'list_events']);
-// --loop 時查詢工具回的假資料：兩個行事曆、查的那段時間沒有行程
+const phone: PhoneApi = { allowContacts: noop, findContacts: noop, sendText: noop, openUrl: noop };
+const tools: PhoneTool[] = [...calendarTools(api), ...phoneTools(phone), askUserTool()];
+const WRITE = new Set(['create_event', 'create_reminder', 'send_message', 'phone_call', 'navigate']);
+const READ = new Set(['list_calendars', 'list_events', 'find_contact']);
+// --loop 時查詢工具回的假資料：三個行事曆、查的那段時間沒有行程、聯絡人只有媽媽
+const MOM = { name: '媽媽', phones: ['mobile: 0900-000-000'], addresses: ['100 臺北市 中正區 重慶南路一段 122 號'] };
 const fakeResult = (name: string) =>
-  JSON.stringify({ ok: true, result: name === 'list_calendars' ? ['行事曆（預設）', '家庭', '工作'] : [] });
+  JSON.stringify({ ok: true, result: name === 'list_calendars' ? ['行事曆（預設）', '家庭', '工作'] : name === 'find_contact' ? { contacts: [MOM] } : [] });
 const MAX_ROUNDS = 4;
 
 function checkCall(name: string, raw: unknown): Call {
@@ -63,7 +66,7 @@ function argsMatch(expected: Expected['args'] = {}, actual: Record<string, unkno
   return Object.entries(expected).every(([key, want]) => {
     const got = actual[key];
     if (got === undefined) return false;
-    if (key === 'title' || key === 'calendar') return String(got).toLowerCase().includes(String(want).toLowerCase());
+    if (['title', 'calendar', 'to', 'text', 'destination'].includes(key)) return String(got).toLowerCase().includes(String(want).toLowerCase());
     if (typeof want === 'string') return String(got).startsWith(want);
     return got === want;
   });

@@ -26,6 +26,8 @@ import { Repo } from './src/store/repo';
 import { C, TEXT } from './src/ui/theme';
 import { t } from './src/i18n';
 import { calendarTools } from './src/tools/calendar';
+import { expoPhoneApi } from './src/tools/expoPhone';
+import { phoneTools } from './src/tools/phone';
 import { expoCalendarApi } from './src/tools/expoCalendar';
 
 function haptic(event: ChatEvent) {
@@ -80,7 +82,7 @@ export default function App() {
     (async () => {
       const repo = new Repo(await openPhoneDb());
       const runtime = createLlamaRuntime();
-      const s = new ChatStore({ repo, client: (url, token) => new OllamaClient(url, { token }), onDevice: runtime ? new OnDeviceClient(runtime) : undefined, secrets, deviceName, wifiIp, vpnOn, onEvent: haptic, deviceLanguage, openMemoryDb, tools: calendarTools(expoCalendarApi()), prompts: new PromptStore(loadShard) });
+      const s = new ChatStore({ repo, client: (url, token) => new OllamaClient(url, { token }), onDevice: runtime ? new OnDeviceClient(runtime) : undefined, secrets, deviceName, wifiIp, vpnOn, onEvent: haptic, deviceLanguage, openMemoryDb, tools: [...calendarTools(expoCalendarApi()), ...phoneTools(expoPhoneApi())], prompts: new PromptStore(loadShard) });
       await s.init();
       setStore(s);
     })().catch((e) => setError(e instanceof Error ? e.message : String(e)));

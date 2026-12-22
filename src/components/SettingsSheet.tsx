@@ -22,7 +22,7 @@ import { t } from '../i18n';
 /** 語言名稱：繁體中文、English 用各自的寫法，不翻譯 */
 const languageName = (k: 'system' | AppLanguage) => ({ system: t('跟著系統'), 'zh-Hant': '繁體中文', en: 'English' })[k]; // i18n-ignore
 
-const groupIcon = (g: ToolGroup): SFSymbol => ({ calendar: 'calendar', reminders: 'checklist' } as const)[g];
+const groupIcon = (g: ToolGroup): SFSymbol => ({ calendar: 'calendar', reminders: 'checklist', contacts: 'person.crop.circle', messages: 'message', calls: 'phone', maps: 'map' } as const)[g];
 
 type Props = {
   store: ChatStore;

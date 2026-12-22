@@ -33,6 +33,8 @@ export type PhoneTool = {
   annotations: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean };
   /** 一定要人按（傳送、打電話、刪除這類），沒有「以後不用問」 */
   requiresUserInteraction?: boolean;
+  /** 會打開 iOS 自己的畫面讓使用者按（訊息的送出、電話的撥出、地圖的出發）：那個畫面就是確認，不再跳確認卡 */
+  confirmsItself?: boolean;
   /** 畫面上的白話名稱，例如「加行程」 */
   label: string;
   /** 確認卡按鈕上的動詞，例如「加入」「設提醒」 */
@@ -60,10 +62,10 @@ export type PhoneTool = {
   kind?: 'question' | 'agents';
 };
 
-export type ToolGroup = 'calendar' | 'reminders';
+export type ToolGroup = 'calendar' | 'reminders' | 'contacts' | 'messages' | 'calls' | 'maps';
 
 /** 設定頁「AI 可以做的事」每一類的名稱 */
-export const toolGroupName = (g: ToolGroup) => ({ calendar: t('看行事曆、加行程'), reminders: t('加提醒事項') })[g];
+export const toolGroupName = (g: ToolGroup) => ({ calendar: t('看行事曆、加行程'), reminders: t('加提醒事項'), contacts: t('找聯絡人'), messages: t('寫訊息'), calls: t('打電話'), maps: t('導航') })[g];
 
 /** 使用者在設定裡關掉的事：先跟模型說，被問到時請使用者自己去打開 */
 export function toolsOffPrompt(groups: ToolGroup[]): string {
@@ -217,6 +219,7 @@ export function validateInput(schema: InputSchema, input: ToolInput): Checked {
 
 /** 審核：只讀的直接做；會改東西的（包括一定要人按、會刪東西的）都要使用者確認 */
 export function needsConfirmation(tool: PhoneTool): boolean {
+  if (tool.confirmsItself) return false;
   return !tool.annotations.readOnlyHint || !!tool.requiresUserInteraction || !!tool.annotations.destructiveHint;
 }
 
