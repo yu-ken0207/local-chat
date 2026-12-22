@@ -4,7 +4,9 @@
 
 [![Tests](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml/badge.svg)](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE) [![Listed in open-source-ios-apps](https://img.shields.io/badge/listed%20in-open--source--ios--apps-orange)](https://github.com/dkhamsing/open-source-ios-apps#productivity)
 
-An iPhone app for chatting with the AI models on your own computer (Ollama or LM Studio). No cloud, no account, no subscription: chats stay on your phone and only go to your own computer.
+An iPhone app for chatting with AI that you run yourself: a small model right on the phone, or the bigger models on your own computer (Ollama or LM Studio). No cloud, no account, no subscription: chats stay on your phone and only go to your own computer.
+
+- 📱 Works on first launch: tap **Start on this phone** and it downloads a small model (Qwen3 4B, about 2.5 GB) and runs it offline on the iPhone. Connect a computer later if you want stronger models
 
 - ✅ The AI can add calendar events and set reminders, but only after you tap confirm, and you can undo
 - 👥 Several AIs can discuss in one chat and decide among themselves who speaks next
@@ -22,6 +24,7 @@ An iPhone app for chatting with the AI models on your own computer (Ollama or LM
 
 ## Why
 
+- **Nothing to set up**: the phone model needs no server, no computer, and no network once downloaded.
 - **Private**: chats are stored on the phone and sent only to a computer you connected. Pairing tokens live in the iOS Keychain, not in the database or backups.
 - **One computer for the whole family**: run [Local AI Helper](https://github.com/yu-ken0207/local-ai-helper) on the computer with the GPU, and every phone pairs by scanning a QR code.
 - **Works away from home**: on the same Wi-Fi, or with Tailscale on both the phone and the computer.
@@ -29,6 +32,7 @@ An iPhone app for chatting with the AI models on your own computer (Ollama or LM
 
 ## Features
 
+- On-phone model: Qwen3 4B Instruct runs on the iPhone with llama.cpp ([llama.rn](https://github.com/mybigday/llama.rn)). It can use the same phone actions; setting a reminder takes about 12 seconds on an iPhone 14 Pro. Before downloading, the app checks free space and says how much more to clear. In the Chinese interface, answers are converted to Traditional Chinese (Taiwan) with [opencc-js](https://github.com/nk2028/opencc-js), because the small model often slips into Simplified characters.
 - Streaming answers with Markdown, copyable code, and math shown as readable symbols
 - Photos from the camera or several from the library, for models that understand images
 - Thinking switch for reasoning models
@@ -41,7 +45,7 @@ An iPhone app for chatting with the AI models on your own computer (Ollama or LM
 
 ## How the agent works
 
-The model runs on your own computer and the phone runs the agent loop, so everything is built to work with small local models.
+The model runs on the phone or on your own computer, and the phone runs the agent loop, so everything is built to work with small local models.
 
 - **Tool-use loop with confirmation and undo.** The model calls phone tools defined in MCP format (calendar, reminders, `ask_user`). Every call is checked against its input schema and app rules, then goes through four permission steps modeled on Claude Code: deny, always ask, read-only runs directly, other writes ask. A write shows a confirmation card with the fields the AI guessed shown faded; several writes become one checklist card; every action is logged and can be undone. When the user declines or edits, the model is told explicitly what was and wasn't done, because tool results alone didn't stop it from claiming success. [Design](docs/design-phone-actions.md)
 - **Measured with an eval.** 25 requests run the app's real tool definitions and prompt against each local model. The main failure turned out to be date arithmetic, not tool choice: adding a date table to the prompt took Gemma 4 12B from 68% to 88% fully correct and 31B from 92% to 100%. [Eval](eval/tools/README.md)
@@ -51,9 +55,11 @@ The model runs on your own computer and the phone runs the agent loop, so everyt
 
 ## Quick start
 
-The app is not on the App Store. It runs in [Expo Go](https://apps.apple.com/app/expo-go/id982107779).
+The app is not on the App Store yet.
 
-You need:
+**On the phone only.** The on-phone model uses a native module that Expo Go doesn't include, so it needs your own build: `npx expo run:ios` with Xcode, or `eas build -p ios` (the workflow in `.github/workflows/ios-build.yml` builds an .ipa on GitHub Actions). The iPhone needs about 3.5 GB of free space (2.5 GB model plus room to spare); it was tested on an iPhone 14 Pro (6 GB of memory). Open the app and tap **Start on this phone**.
+
+**With your computer, in [Expo Go](https://apps.apple.com/app/expo-go/id982107779).** Everything except the on-phone model works in Expo Go. You need:
 
 - Expo Go on your iPhone
 - A computer with Node.js (LTS) to start the app
@@ -82,7 +88,8 @@ npx expo start      # dev server; open in Expo Go
 
 - GitHub Actions runs the type check and all tests on every push to main and every pull request.
 - Add packages with `npx expo install <package>` so versions match Expo SDK 58.
-- Only native modules built into Expo Go are used; nothing that needs a development build.
+- Everything except the on-phone model runs in Expo Go. The on-phone model (llama.rn) needs a development or release build; in Expo Go the app simply hides **Start on this phone**.
+- iOS builds set `EXPO_NO_CAPABILITY_SYNC=1`, so EAS doesn't switch off the Increased Memory Limit and Extended Virtual Addressing capabilities the on-phone model needs.
 - Interface text is written as `t('Traditional Chinese source')`, and the English is in `src/i18n/en.ts`. `test/i18n.test.ts` checks that no Chinese text is left unwrapped and that every key has an English translation with matching parameters.
 
 ```

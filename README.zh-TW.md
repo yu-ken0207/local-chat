@@ -4,7 +4,9 @@
 
 [![Tests](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml/badge.svg)](https://github.com/yu-ken0207/local-chat/actions/workflows/test.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE) [![Listed in open-source-ios-apps](https://img.shields.io/badge/listed%20in-open--source--ios--apps-orange)](https://github.com/dkhamsing/open-source-ios-apps#productivity)
 
-跟自己電腦上的 AI 聊天的 iPhone App，App 名稱「Local AI」。支援 Ollama 和 LM Studio，對話只存在手機，只會送到你自己的電腦。用 Expo / React Native 寫，在 Expo Go 裡執行。
+跟自己的 AI 聊天的 iPhone App，App 名稱「Local AI」。可以直接在手機上跑小模型，也可以連到自己電腦上更大的模型（Ollama、LM Studio）。對話只存在手機，只會送到你自己的電腦。用 Expo / React Native 寫。
+
+- 📱 第一次打開就能用：按「在這支手機上開始」，App 會下載小模型（Qwen3 4B，約 2.5 GB），之後不用網路也能在 iPhone 上跑。想用更強的模型再連電腦
 
 - ✅ AI 可以幫你加行程、設提醒，但要你按下確認才會動手，做完也能復原
 - 👥 多個 AI 可以在同一段對話裡討論，自己決定誰接話
@@ -22,7 +24,11 @@
 
 ## 快速開始
 
-需要：iPhone 上的 [Expo Go](https://apps.apple.com/app/expo-go/id982107779)、一台裝了 Node.js（LTS 版）的電腦，以及一台跑著 Ollama 或 LM Studio 的電腦（可以是同一台）。
+App 還沒上架 App Store。
+
+**只用手機**：手機上的模型用到 Expo Go 沒有的原生模組，要自己打包：有 Xcode 就跑 `npx expo run:ios`，或用 `eas build -p ios`（`.github/workflows/ios-build.yml` 會在 GitHub Actions 打包出 .ipa）。iPhone 要有約 3.5 GB 的空間（模型 2.5 GB 再多留一點），在 iPhone 14 Pro（6 GB 記憶體）上測過。打開 App 按「在這支手機上開始」。
+
+**連電腦，在 Expo Go 裡跑**：除了手機上的模型，其他功能都能在 Expo Go 裡用。需要：iPhone 上的 [Expo Go](https://apps.apple.com/app/expo-go/id982107779)、一台裝了 Node.js（LTS 版）的電腦，以及一台跑著 Ollama 或 LM Studio 的電腦（可以是同一台）。
 
 ```bash
 git clone https://github.com/yu-ken0207/local-chat.git
@@ -41,7 +47,8 @@ npx expo start
 設計原則：第一次打開、不看說明也能上手（不做教學頁，讓介面本身夠直覺）。
 
 - **跟電腦配對**：電腦裝 Local AI 小幫手（另一個專案 [local-ai-helper](https://github.com/yu-ken0207/local-ai-helper)），手機掃電腦畫面上的 QR code 就配對（也可以自動尋找後輸入 6 位數配對碼）；權杖放 iOS 鑰匙圈、不進資料庫與備份；小幫手換位址也認得；電腦上移除這支手機時會提示重新配對。不用小幫手也能直接連 Ollama（進階用法）
-- **第一次打開就能用**：空白畫面直接給「連接你的電腦」；自動尋找同一個 Wi-Fi 的 Ollama，也能手動輸入位址；連上就自動選好模型
+- **手機上的模型**：用 llama.cpp（[llama.rn](https://github.com/mybigday/llama.rn)）在 iPhone 上跑 Qwen3 4B Instruct，也能用加行程、設提醒這些功能，iPhone 14 Pro 上設一個提醒約 12 秒。下載前先檢查空間，不夠就說還要清多少。中文介面時用 [opencc-js](https://github.com/nk2028/opencc-js) 把回答轉成台灣繁體用語，因為小模型常混用簡體字。對話太長、模型放不下時，會請你開一段新對話
+- **第一次打開就能用**：空白畫面主按鈕是「在這支手機上開始」，下面是「想用更強的模型？連接你的電腦」；自動尋找同一個 Wi-Fi 的 Ollama，也能手動輸入位址；連上就自動選好模型
 - **連不上時告訴你怎麼辦**：先找出原因再說明，例如手機沒連 Wi-Fi、跟電腦不在同一個網路、小幫手沒開、電腦睡著或被防火牆擋、Tailscale 沒開，並附上 Mac／Windows／Linux 的設定步驟和可以複製的指令。小幫手換了位址會自己找到。送出訊息時也會先確認連不連得到，連不到幾秒內就告訴你，不用等到逾時
 - **等第一個字時說明在等什麼**：模型還沒載入時顯示「正在載入模型」並說明第一次要等 30 秒到 1 分鐘；已載入但很久才回時說電腦在讀前面的對話；超過 90 秒說可能記憶體不夠
 - **對話清單是左邊的側邊欄**：手指往右滑打開（畫面跟著手指走，輕撥也行）、往左滑或點旁邊關上；搜尋、長按或 ⋯ 改名／刪除，設定固定在最下面
@@ -58,7 +65,7 @@ npx expo start
 
 ## Agent 怎麼運作
 
-模型在使用者自己的電腦上跑，Agent 的流程控制在手機上，所以每個設計都要讓本地的小模型也能用。
+模型在手機上或使用者自己的電腦上跑，Agent 的流程控制在手機上，所以每個設計都要讓本地的小模型也能用。
 
 - **呼叫工具做事，先確認、可以復原**：AI 能用的手機工具（行事曆、提醒事項、`ask_user` 反問）照 MCP 格式定義。每次呼叫先檢查輸入格式和 App 規則，再照 Claude Code 的順序分四種處理：不允許的直接擋掉、標記一定要人確認的每次都問、只讀的直接做、其他會改資料的也要確認。要改資料時跳出確認卡，AI 自己猜的欄位用淡色標出來；一次要做好幾件時合成一張清單；每個動作都有紀錄、可以復原。使用者按「不要」或改了內容時，會在最後明確告訴模型哪件沒做、實際做了哪件，因為只放在工具結果裡，模型還是常說「已經做好了」。[設計](docs/設計_手機上動手做事.md)
 - **用題目實測**：準備 25 句日常說法，用 App 實際的工具定義和提示詞測每個本地模型。結果發現主要錯在算日期，不是選錯工具：提示詞加上日期對照表後，Gemma 4 12B 全對的比例從 68% 升到 88%，31B 從 92% 升到 100%。[評測](eval/tools/README.zh-TW.md)
@@ -77,7 +84,8 @@ npx expo start      # 開發伺服器，iPhone 用 Expo Go 打開
 
 - 每次 push 到 main 或開 PR，GitHub Actions 會跑型別檢查和全部測試（`.github/workflows/test.yml`）。
 - 新增套件一律用 `npx expo install <套件>`（會挑跟 Expo SDK 58 相容的版本）。
-- 只用 Expo Go 內建的原生模組；需要開發版（development build）的套件先不加。
+- 除了手機上的模型，其他功能只用 Expo Go 內建的原生模組。手機上的模型（llama.rn）要開發版或正式版才有，在 Expo Go 裡 App 會直接不顯示「在這支手機上開始」。
+- iOS 打包要設 `EXPO_NO_CAPABILITY_SYNC=1`，不然 EAS 會把手機上的模型需要的 Increased Memory Limit、Extended Virtual Addressing 兩個權限關掉。
 - 介面遵循 Apple 的設計原則，外觀參考 Codex 的終端介面（等寬字、› 是使用者、• 是 AI）。
 
 ## 結構
@@ -107,6 +115,7 @@ test/              測試；test/live/ 是連到真的模型主機的測試，�
 | K | 手機上動手做事（加行程、設提醒，先確認、能復原），設計見 [docs/設計_手機上動手做事.md](docs/設計_手機上動手做事.md) | 第一版完成（2026-10-29）：K1 小幫手轉送工具、K2 做事框架（做事循環、確認卡、動作紀錄與復原）、K3 行事曆與提醒事項（看行事曆、加行程、加提醒，沒權限給「打開設定」，設定頁「AI 可以做的事」與「做過的事」）、K4 反問選擇題與清單卡（一次好幾件，可以取消勾選、修改其中一件）、K5 題庫評測（`eval/tools/`：提示詞加日期對照表後 31b 100%、12b 88%、qwen3:4b 88%、e4b／e2b 68%）、K6 iPhone 實測 10 項全過（測試主機的 31B，找到的 4 個問題已修，見設計文件第 14 節）。2026-10-30 第二輪：「修改」改用時間選擇器、沒按卡片直接打字寫「跳過」，iPhone 實測 13 項全過（再修 3 個） |
 | L | 多 AI 討論（一段對話裡好幾個 Agent 自己搶話討論、圖鑑 788 個、像素頭像、投票與結論卡、每個 Agent 的筆記），設計見 [docs/設計_多AI討論.md](docs/設計_多AI討論.md) | 第一版完成（2026-10-30）：M1 資料層與圖鑑、M2 設定的 Agent 頁、M3 討論引擎（自由搶話／主持人／輪流／只回 @、插話、暫停、AI 自己加入、前情摘要）、M4 聊天氣泡與成員面板、M5 收尾投票結論卡與筆記、M6 討論串多人、M7a 頭像生產線與換頭像、M7b 788 張像素頭像（C 細緻陰影風，共 1.3 MB）、M8a 真模型實測（測試主機，31B、12B）。還沒做：iPhone 驗收 |
 | M | 用量（右上角小儀表、用量面板、每次叫模型的紀錄）、快滿了自動整理成前情摘要、輸入框改版（模型與思考合成一顆） | 完成（2026-10-31），iPhone 看過右上角、用量面板、新輸入框 |
+| N | 手機上跑模型（打開就能用，不用連電腦）：llama.rn、Qwen3 4B Instruct、空間檢查、轉繁體、GitHub Actions 打包上 TestFlight | 完成（2026-12-22），iPhone 14 Pro 實測：設提醒約 12 秒（思考版要 3 分半，所以改用不思考版）、日期正確、簡體已轉繁體 |
 
 功能精簡（10/28）的細節：拿掉朗讀、AI 回答語言、自動取標題開關（固定開）、剪貼簿照片、匯出 Markdown、電腦改名與在線狀態；之後再拿掉範本功能與每段對話的自訂指示（舊資料裡的自訂指示不再送出）
 
