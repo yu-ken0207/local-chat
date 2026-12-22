@@ -399,6 +399,7 @@ export const en: Record<string, string> = {
   "備註": "Notes",
   "你按了復原：{p0}": "You pressed Undo: {p0}",
   "AI 沒有回答。": "The AI didn't answer.",
+  "手機要先把模型載入記憶體，大約 20～30 秒。從地圖、電話這些 App 回來時，iOS 可能已經把它收回，要再載入一次。": "The phone loads the model into memory first, about 20 to 30 seconds. After you come back from apps like Maps or Phone, iOS may have taken that memory back, so it loads again.",
   "更多動作": "More actions",
   "目前的模型看不懂圖片。換一個看得懂圖的模型，才能附照片。": "This model can't read images. Switch to one that can to attach photos.",
   "回答好了": "Answer ready",

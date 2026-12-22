@@ -67,6 +67,8 @@ export type Streaming = {
   phase: 'waiting' | 'thinking' | 'answering';
   /** 模型還沒載入，電腦要先把它載入記憶體（第一次用要等比較久）；還不知道是 undefined */
   loading?: boolean;
+  /** 模型在這支手機上跑（載入提示要說「手機」） */
+  onDevice?: boolean;
   /** 多 AI 討論：正在講的 Agent */
   agentId?: string;
 };
@@ -1657,7 +1659,7 @@ export class ChatStore {
     const liveBase = await this.promptEstimate(s, history, tools);
     const hostLabel = this.hostLabel(url);
     const placeholder = await repo.addMessage(s.id, { role: 'assistant', content: '', model, hostLabel, altGroup: options.altGroup ?? null });
-    const run = newRun(s.parentId, { messageId: placeholder.id, content: '', thinking: '', startedAt: this.now(), phase: 'waiting' });
+    const run = newRun(s.parentId, { messageId: placeholder.id, content: '', thinking: '', startedAt: this.now(), phase: 'waiting', onDevice: isDeviceUrl(url) });
     const abort = run.abort;
     this.runs.set(s.id, run);
     if (here()) this.set({ messages: [...this.state.messages, placeholder] });

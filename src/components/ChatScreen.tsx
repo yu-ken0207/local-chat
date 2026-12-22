@@ -690,6 +690,7 @@ export function ChatScreen(p: ChatScreenProps) {
               message={m}
               streaming={state.streaming}
               isLast={i === lastIndex}
+              afterTool={state.messages[i - 1]?.role === 'tool'}
               showMeta={metaShown.has(m.id)}
               onOpenImage={(images, index) => setViewer({ images, index })}
               onCopyCode={copy}

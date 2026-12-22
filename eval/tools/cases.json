@@ -46,6 +46,10 @@
     { "id": "navigate-walk", "say": "走路去台北101怎麼走", "expect": { "tools": [{ "name": "navigate", "args": { "destination": "101", "mode": "walking" } }] } },
     { "id": "contact-phone", "say": "媽媽的電話是幾號？", "expect": { "tools": [{ "name": "find_contact", "args": { "name": "媽媽" } }] } },
     { "id": "navigate-mom-home", "say": "導航到媽媽家", "expect": { "tools": [{ "name": "find_contact", "args": { "name": "媽媽" } }, { "name": "navigate", "args": { "destination": "重慶南路" } }] } },
+    { "id": "dad-phone", "say": "爸爸的電話幾號", "expect": { "tools": [{ "name": "find_contact", "args": { "name": "爸爸" } }] } },
+    { "id": "wife-phone", "say": "老婆的手機號碼給我", "expect": { "tools": [{ "name": "find_contact", "args": { "name": "老婆" } }] } },
+    { "id": "message-wife", "say": "跟老婆說我快到了", "expect": { "tools": [{ "name": "send_message", "args": { "to": "老婆", "text": "快到" } }] } },
+    { "id": "call-baby", "say": "打給寶寶", "expect": { "tools": [{ "name": "phone_call", "args": { "to": "寶寶" } }] } },
     { "id": "no-tool-phone-tip", "say": "打電話給客戶前要準備什麼？", "expect": { "none": true } }
   ]
 }

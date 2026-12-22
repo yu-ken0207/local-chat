@@ -28,6 +28,8 @@ type Handlers = {
   /** 切換回答版本（‹ ›） */
   onSwitchVersion?: (delta: number) => void;
   isLast?: boolean;
+  /** 前一則是工具結果：模型做完事沒有再說話不算沒回答 */
+  afterTool?: boolean;
   /** 放在 AI 訊息下面的東西（確認卡、做了什麼） */
   extra?: ReactNode;
 };
@@ -108,7 +110,8 @@ export function MessageView({ message: m, streaming, ...h }: { message: Message;
     const content = live ? live.content : m.content;
     const thinking = live ? live.thinking : m.thinking;
     // 只是叫工具、沒有說話的那一輪：不顯示電腦和模型名稱，也不給複製、重新產生
-    const toolTurn = !live && !content && !!m.toolCalls?.length;
+    // 工具做完（例如打開地圖）模型沒有再說話：上面那行「做了什麼」就夠了，也不算沒回答
+    const toolTurn = !live && !content && (!!m.toolCalls?.length || !!h.afterTool);
     if (toolTurn && !thinking && !h.extra) return null;
     return (
       <Pressable accessible={false} {...press} delayLongPress={350} testID={`message-${m.id}`}>
@@ -334,7 +337,9 @@ export function Working({ streaming }: { streaming: Streaming }) {
     : seconds > 90
       ? t('比平常久很多：電腦可能很忙，或記憶體不夠，模型只能用比較慢的方式跑。')
       : streaming.loading && seconds > 3
-        ? t('第一次用這個模型，電腦要先把它載入記憶體，大模型可能要 30 秒到 1 分鐘，之後就快了。')
+        ? streaming.onDevice
+          ? t('手機要先把模型載入記憶體，大約 20～30 秒。從地圖、電話這些 App 回來時，iOS 可能已經把它收回，要再載入一次。')
+          : t('第一次用這個模型，電腦要先把它載入記憶體，大模型可能要 30 秒到 1 分鐘，之後就快了。')
         : streaming.loading === false && seconds > 10
           ? t('電腦正在讀前面的對話，對話越長要越久。')
           : null;

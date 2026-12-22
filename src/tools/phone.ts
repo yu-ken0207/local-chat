@@ -58,7 +58,7 @@ export function phoneTools(api: PhoneApi): PhoneTool[] {
 
   const findContact: PhoneTool = {
     name: 'find_contact',
-    description: "Look up a person in the user's Contacts by name. Returns their phone numbers and addresses.",
+    description: "Look up a person in the user's Contacts by name. Returns their phone numbers and addresses. People often save family and friends under what they call them (媽媽, 爸爸, 老婆, 寶寶): search with exactly the word the user used before asking for a full name.", // i18n-ignore：給模型看的舉例
     inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
     annotations: { readOnlyHint: true },
     get label() {
@@ -81,7 +81,7 @@ export function phoneTools(api: PhoneApi): PhoneTool[] {
 
   const sendMessage: PhoneTool = {
     name: 'send_message',
-    description: 'Write a text message for the user. Opens the Messages app with the recipient and text filled in; the user taps Send. "to" is a contact name or a phone number.',
+    description: 'Write a text message for the user. Opens the Messages app with the recipient and text filled in; the user taps Send. "to" is a contact name or a phone number; use the word the user called them (媽媽, 老婆) as the name.', // i18n-ignore：給模型看的舉例
     inputSchema: { type: 'object', properties: { to: { type: 'string' }, text: { type: 'string' } }, required: ['to', 'text'] },
     annotations: {},
     confirmsItself: true,
@@ -101,7 +101,7 @@ export function phoneTools(api: PhoneApi): PhoneTool[] {
 
   const call: PhoneTool = {
     name: 'phone_call',
-    description: 'Call someone. Opens the phone call screen; iOS asks the user before dialing. "to" is a contact name or a phone number.',
+    description: 'Call someone. Opens the phone call screen; iOS asks the user before dialing. "to" is a contact name or a phone number; use the word the user called them (媽媽, 老婆) as the name.', // i18n-ignore：給模型看的舉例
     inputSchema: { type: 'object', properties: { to: { type: 'string' } }, required: ['to'] },
     annotations: {},
     confirmsItself: true,

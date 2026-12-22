@@ -261,6 +261,7 @@ export function toolSystemPrompt(now: number, timeZone: string): string {
     '- Use only dates and times the user said or that appear in their photos. Never invent missing details; leave optional fields out.',
     '- Optional details (end time, calendar, location, when to remind) are not needed. Do not ask about them; just leave them out.',
     '- Only if something required (what, or which day) is truly unclear, ask the user with ask_user instead of guessing.',
+    '- A person the user mentions (媽媽, 老婆, a name) is in their Contacts: pass that exact word to find_contact, send_message or phone_call. Never ask for a full name first.', // i18n-ignore：給模型看的舉例
     '- The app asks the user to confirm every change. After a tool result, tell the user in one short sentence what was done.',
   ].join('\n');
 }
